@@ -1,0 +1,83 @@
+"""
+Argus | Ticketing System — Server Entry Point
+
+Usage:
+    python run_server.py
+
+The server will start on http://0.0.0.0:8000 by default.
+Artists on the network access it at http://<this-machine-ip>:8000
+
+Configure via environment variables or edit config.py:
+    ARGUS_DB_PATH     — Path to SQLite database file
+    ARGUS_BACKUP_DIR  — Path to backup directory
+    ARGUS_HOST        — Bind address (default: 0.0.0.0)
+    ARGUS_PORT        — Port number (default: 8000)
+"""
+
+import logging
+import socket
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from config import HOST, PORT, DB_PATH, BACKUP_DIR
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+log = logging.getLogger("argus")
+
+
+def get_local_ip() -> str:
+    """Get the machine's LAN IP address."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "localhost"
+
+
+def _start_scheduler() -> None:
+    """Start background job: daily DB backup at 02:00, 14-day rolling window."""
+    from apscheduler.schedulers.background import BackgroundScheduler
+    import argus.db as db
+
+    scheduler = BackgroundScheduler()
+    scheduler.add_job(db.backup_db, "cron", hour=2, minute=0)
+    scheduler.start()
+    log.info("Scheduled daily backup at 02:00 (14-day rolling window)")
+
+
+def main() -> None:
+    import argus.db as db
+    db.init_db()
+
+    _start_scheduler()
+
+    ip = get_local_ip()
+    log.info("=" * 50)
+    log.info("Argus | Ticketing System")
+    log.info("Database:  %s", DB_PATH)
+    log.info("Backups:   %s", BACKUP_DIR)
+    log.info("Local:     http://localhost:%s", PORT)
+    log.info("Network:   http://%s:%s  (share this with the team)", ip, PORT)
+    log.info("=" * 50)
+
+    import uvicorn
+    uvicorn.run(
+        "argus.api:app",
+        host=HOST,
+        port=PORT,
+        reload=False,
+        log_level="info",
+    )
+
+
+if __name__ == "__main__":
+    main()

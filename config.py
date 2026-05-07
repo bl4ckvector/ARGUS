@@ -1,0 +1,74 @@
+"""
+Argus | Ticketing System — Configuration
+
+Edit these values to match your studio environment.
+"""
+
+import os
+from pathlib import Path
+
+# ── Paths ───────────────────────────────────────────────────────────────
+# Where this script lives
+BASE_DIR = Path(__file__).resolve().parent
+
+# Database location — change this to your shared network drive path
+# Examples:
+#   Windows:  r"\\studio-nas\pipeline\argus\argus.db"
+#   Linux:    "/mnt/studio-nas/pipeline/argus/argus.db"
+#   macOS:    "/Volumes/pipeline/argus/argus.db"
+#
+# Default: stores in the local 'data' folder next to this script
+DB_PATH = os.environ.get(
+    "ARGUS_DB_PATH",
+    str(BASE_DIR / "data" / "argus.db"),
+)
+
+# Backup directory
+BACKUP_DIR = os.environ.get(
+    "ARGUS_BACKUP_DIR",
+    str(BASE_DIR / "backups"),
+)
+
+# ── Server ──────────────────────────────────────────────────────────────
+HOST = os.environ.get("ARGUS_HOST", "0.0.0.0")  # Bind to all interfaces for LAN access
+PORT = int(os.environ.get("ARGUS_PORT", "8002"))
+
+# ── Studio Settings ─────────────────────────────────────────────────────
+# Team members are auto-registered from OS login when they first use Argus.
+# No hardcoded list needed — the users table in SQLite tracks everyone.
+#
+# Roles: "artist" (default for new users) or "td" (can manage all tickets).
+# Promote a user to TD via the /api/users/{username}/role endpoint or
+# by setting DEFAULT_ROLE = "td" below for everyone.
+DEFAULT_ROLE = os.environ.get("ARGUS_DEFAULT_ROLE", "artist")
+
+DEPARTMENTS = [
+    "Animation",
+    "Assets",
+    "Character Fx",
+    "Compositing",
+    "Crowd",
+    "FX",
+    "Generalist",
+    "Groom",
+    "Layout/Env",
+    "Lighting",
+    "Modeling",
+    "Pipeline",
+    "Production Management",
+    "Rigging",
+    "Texture / Lookdev",
+    "VFX Supervision",
+]
+
+# ── ZFX Directory ───────────────────────────────────────────────────────────
+# URL of the centralized employee directory service (ZFXDIRECTORY project).
+# Argus uses it to pre-fill login details. If unreachable, login falls back
+# to manual entry — Argus keeps working either way.
+ZFXDIRECTORY_URL = os.environ.get("ZFXDIRECTORY_URL", "http://localhost:8001")
+
+DCC_TOOLS = [
+    "N/A", "Maya", "Houdini", "Nuke", "Katana", "Mari",
+    "Substance Painter", "ZBrush", "After Effects", "Resolve",
+    "Blender", "Unreal Engine", "Other",
+]

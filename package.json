@@ -1,0 +1,14 @@
+{
+  "name": "argus-frontend",
+  "private": true,
+  "scripts": {
+    "build": "esbuild static/app.jsx --bundle --minify --outfile=static/app.js"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.0"
+  }
+}
