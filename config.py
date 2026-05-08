@@ -79,3 +79,12 @@ DCC_TOOLS = [
     "Substance Painter", "ZBrush", "After Effects", "Resolve",
     "Blender", "Unreal Engine", "Other",
 ]
+
+# ── Discord Notifications (KITE Bot) ────────────────────────────────────────
+# Bot token for the KITE Discord bot (from D:\ZBU_DEV\KITES\.env or env var).
+# Leave empty to disable all Discord notifications — Argus works fine without.
+KITE_BOT_TOKEN: str = os.environ.get("KITE_BOT_TOKEN", "")
+
+# Base URL of this Argus server, used to generate ticket links in DMs.
+# Example: "http://10.190.12.127:8002"  — leave empty to omit links.
+ARGUS_URL: str = os.environ.get("ARGUS_URL", "")
