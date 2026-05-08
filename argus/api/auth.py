@@ -17,17 +17,30 @@ class LoginRequest(BaseModel):
     username: str = Field(..., max_length=64, pattern=r"^[a-zA-Z0-9._\-]+$")
     display_name: str = Field("", max_length=128)
     department: str = Field("", max_length=64)
+    password: str = Field("", max_length=128)
 
 
 @router.post("/api/auth/login")
 @limiter.limit("60/minute")
 def login(request: Request, data: LoginRequest):
-    """Auto-register or update last_seen for a user."""
+    """Auto-register or update last_seen. Verifies password for TD users."""
+    if db.has_password(data.username):
+        if not data.password:
+            raise HTTPException(status_code=401, detail="Password required")
+        if not db.verify_password(data.username, data.password):
+            raise HTTPException(status_code=401, detail="Invalid password")
     return db.register_user(
         username=data.username,
         display_name=data.display_name,
         department=data.department,
     )
+
+
+@router.get("/api/auth/preflight/{username}")
+@limiter.limit("60/minute")
+def preflight(username: str, request: Request):
+    """Return whether this username requires password authentication."""
+    return {"requires_password": db.has_password(username)}
 
 
 @router.get("/api/auth/lookup/{username}")

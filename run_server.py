@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from config import HOST, PORT, DB_PATH, BACKUP_DIR
+from config import HOST, PORT, DB_PATH, BACKUP_DIR, TD_USERS
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,9 +54,24 @@ def _start_scheduler() -> None:
     log.info("Scheduled daily backup at 02:00 (14-day rolling window)")
 
 
+def _ensure_td_users() -> None:
+    """Auto-register and promote TD users. Warn if any don't have a password set."""
+    import argus.db as db
+    for username in TD_USERS:
+        if not db.get_user(username):
+            db.register_user(username, username, "Pipeline")
+        db.update_user_role(username, "td")
+        if not db.has_password(username):
+            log.warning(
+                "TD user '%s' has no password set — run: python set_password.py %s",
+                username, username,
+            )
+
+
 def main() -> None:
     import argus.db as db
     db.init_db()
+    _ensure_td_users()
 
     _start_scheduler()
 

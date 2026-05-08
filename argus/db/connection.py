@@ -113,4 +113,12 @@ def init_db() -> None:
                WHERE name = 'ticket_seq'
                AND val < (SELECT COALESCE(MAX(CAST(SUBSTR(id, 5) AS INTEGER)), 0) FROM tickets)"""
         )
+
+    # Schema migrations — idempotent
+    with get_db() as conn:
+        try:
+            conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        except sqlite3.OperationalError:
+            pass  # column already exists
+
     log.info("Database initialized at: %s", DB_PATH)

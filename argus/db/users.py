@@ -3,6 +3,8 @@
 import logging
 from datetime import datetime
 
+import bcrypt
+
 from config import DEFAULT_ROLE
 from argus.db.connection import get_db, _with_retry
 
@@ -82,3 +84,37 @@ def update_user_profile(
             ),
         )
     return get_user(username)
+
+
+def has_password(username: str) -> bool:
+    """Return True if this user has a password hash set."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM users WHERE username = ?",
+            (username.strip().lower(),),
+        ).fetchone()
+    return bool(row and row["password_hash"])
+
+
+def verify_password(username: str, password: str) -> bool:
+    """Return True if the supplied password matches the stored hash."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM users WHERE username = ?",
+            (username.strip().lower(),),
+        ).fetchone()
+    if not row or not row["password_hash"]:
+        return False
+    return bcrypt.checkpw(password.encode(), row["password_hash"].encode())
+
+
+@_with_retry
+def set_password(username: str, password: str) -> bool:
+    """Hash and store a password for a user. Returns True if the user exists."""
+    hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    with get_db() as conn:
+        cur = conn.execute(
+            "UPDATE users SET password_hash = ? WHERE username = ?",
+            (hashed, username.strip().lower()),
+        )
+        return cur.rowcount > 0
