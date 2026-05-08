@@ -68,12 +68,13 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
   const myTickets = useMemo(() => tickets.filter(t => t.reporter === currentUser).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser]);
   const detailTicket = detailFull || (showDetail ? tickets.find(t => t.id === showDetail) : null);
 
-  const [allFilter, setAllFilter] = useState({ dept: "All", priority: "All", dcc: "All" });
+  const [allFilter, setAllFilter] = useState({ dept: "All", priority: "All", dcc: "All", user: "" });
   const setAF = (k, v) => setAllFilter(f => ({ ...f, [k]: v }));
   const allTickets = useMemo(() => tickets.filter(t => {
     if (allFilter.dept !== "All" && t.department !== allFilter.dept) return false;
     if (allFilter.priority !== "All" && t.priority !== allFilter.priority) return false;
     if (allFilter.dcc !== "All" && t.dcc !== allFilter.dcc) return false;
+    if (allFilter.user.trim() && !t.reporter.toLowerCase().includes(allFilter.user.trim().toLowerCase())) return false;
     return true;
   }).sort((a, b) => b.created.localeCompare(a.created)), [tickets, allFilter]);
 
@@ -175,6 +176,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
               <option value="All">All Tools</option>
               {(config.dccTools || []).map(d => <option key={d}>{d}</option>)}
             </select>
+            <input style={{ ...inputS, flex: 1 }} value={allFilter.user} onChange={e => setAF("user", e.target.value)} placeholder="Search by user..." />
           </div>
           {allTickets.length === 0 ? (
             <div style={{ textAlign: "center", padding: 60, color: C.textDim, ...mono, fontSize: 13 }}>NO TICKETS</div>
