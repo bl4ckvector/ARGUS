@@ -3,10 +3,11 @@
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Depends, Query
 from pydantic import BaseModel, Field, field_validator
 
 import argus.db as db
+import argus.notify.discord as notify
 from argus.api.deps import require_user, require_td
 from argus.api.limiter import limiter
 
@@ -100,12 +101,15 @@ def get_ticket(request: Request, ticket_id: str):
 def create_ticket(
     request: Request,
     data: TicketCreate,
+    background_tasks: BackgroundTasks,
     caller: dict = Depends(require_user),
 ):
     """Create a new ticket. Reporter is always set to the authenticated caller."""
     payload = data.model_dump()
     payload["reporter"] = caller["username"]
-    return db.create_ticket(payload)
+    ticket = db.create_ticket(payload)
+    background_tasks.add_task(notify.on_ticket_created, ticket)
+    return ticket
 
 
 @router.patch("/api/tickets/{ticket_id}")
@@ -114,6 +118,7 @@ def update_ticket(
     request: Request,
     ticket_id: str,
     data: TicketUpdate,
+    background_tasks: BackgroundTasks,
     caller: dict = Depends(require_user),
 ):
     """Partial update. Artists can only update their own tickets; TDs can update any."""
@@ -130,6 +135,7 @@ def update_ticket(
     ticket = db.update_ticket(ticket_id, update_data)
     if ticket is None:
         raise HTTPException(status_code=404, detail="Ticket not found")
+    background_tasks.add_task(notify.on_ticket_updated, existing, ticket, update_data)
     return ticket
 
 
@@ -152,10 +158,12 @@ def add_comment(
     request: Request,
     ticket_id: str,
     data: CommentCreate,
+    background_tasks: BackgroundTasks,
     caller: dict = Depends(require_user),
 ):
     """Add a comment to a ticket. Author is always the authenticated caller."""
     ticket = db.add_comment(ticket_id, caller["username"], data.text)
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
+    background_tasks.add_task(notify.on_comment_added, ticket, caller["username"], data.text)
     return ticket

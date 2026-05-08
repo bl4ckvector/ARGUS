@@ -121,4 +121,10 @@ def init_db() -> None:
         except sqlite3.OperationalError:
             pass  # column already exists
 
+    with get_db() as conn:
+        try:
+            conn.execute("ALTER TABLE users ADD COLUMN discord_id TEXT")
+        except sqlite3.OperationalError:
+            pass  # column already exists
+
     log.info("Database initialized at: %s", DB_PATH)

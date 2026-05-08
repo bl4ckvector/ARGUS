@@ -21,6 +21,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# Load .env from the project root before importing config so env vars are available.
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 from config import HOST, PORT, DB_PATH, BACKUP_DIR, TD_USERS
 
 logging.basicConfig(

@@ -5,7 +5,6 @@ backups/
 graphify-out/
 .graphify_python
 node_modules/
-static/app.js
 
 ### Python ###
 # Byte-compiled / optimized / DLL files

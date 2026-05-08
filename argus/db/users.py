@@ -70,16 +70,18 @@ def update_user_profile(
     username: str,
     display_name: str | None = None,
     department: str | None = None,
+    discord_id: str | None = None,
 ) -> dict | None:
     user = get_user(username)
     if not user:
         return None
     with get_db() as conn:
         conn.execute(
-            "UPDATE users SET display_name = ?, department = ? WHERE username = ?",
+            "UPDATE users SET display_name = ?, department = ?, discord_id = ? WHERE username = ?",
             (
                 display_name if display_name is not None else user["display_name"],
-                department if department is not None else user["department"],
+                department   if department   is not None else user["department"],
+                discord_id   if discord_id   is not None else user.get("discord_id"),
                 username,
             ),
         )

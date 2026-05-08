@@ -18,6 +18,7 @@ router = APIRouter()
 class UserUpdate(BaseModel):
     display_name: str | None = Field(None, max_length=128)
     department: str | None = Field(None, max_length=64)
+    discord_id: str | None = Field(None, pattern=r"^\d{17,20}$|^$")
 
 
 class RoleUpdate(BaseModel):
@@ -57,6 +58,8 @@ def update_user(
         update_data["display_name"] = data.display_name
     if data.department is not None:
         update_data["department"] = data.department
+    if data.discord_id is not None:
+        update_data["discord_id"] = data.discord_id or None  # empty string clears the ID
     user = db.update_user_profile(username, **update_data)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
