@@ -42,6 +42,13 @@ PORT = int(os.environ.get("ARGUS_PORT", "8002"))
 # by setting DEFAULT_ROLE = "td" below for everyone.
 DEFAULT_ROLE = os.environ.get("ARGUS_DEFAULT_ROLE", "artist")
 
+# Comma-separated usernames that are auto-promoted to TD role on every startup.
+# These users must also have a password set via: python set_password.py <username>
+TD_USERS: list[str] = [
+    u.strip() for u in os.environ.get("ARGUS_TD_USERS", "arumugam.i,arjun.a").split(",")
+    if u.strip()
+]
+
 DEPARTMENTS = [
     "Animation",
     "Assets",

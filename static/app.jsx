@@ -68,6 +68,15 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
   const myTickets = useMemo(() => tickets.filter(t => t.reporter === currentUser).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser]);
   const detailTicket = detailFull || (showDetail ? tickets.find(t => t.id === showDetail) : null);
 
+  const [allFilter, setAllFilter] = useState({ dept: "All", priority: "All", dcc: "All" });
+  const setAF = (k, v) => setAllFilter(f => ({ ...f, [k]: v }));
+  const allTickets = useMemo(() => tickets.filter(t => {
+    if (allFilter.dept !== "All" && t.department !== allFilter.dept) return false;
+    if (allFilter.priority !== "All" && t.priority !== allFilter.priority) return false;
+    if (allFilter.dcc !== "All" && t.dcc !== allFilter.dcc) return false;
+    return true;
+  }).sort((a, b) => b.created.localeCompare(a.created)), [tickets, allFilter]);
+
   const handleSubmit = async () => {
     if (!form.title.trim() || saving) return;
     setSaving(true);
@@ -90,7 +99,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 20px" }}>
       {/* Tabs */}
       <div style={{ display: "flex", gap: 0, marginBottom: 32, borderBottom: `1px solid ${C.border}` }}>
-        {[["submit", "REPORT ISSUE"], ["my-tickets", `MY TICKETS [${myTickets.length}]`]].map(([k, l]) => (
+        {[["submit", "REPORT ISSUE"], ["my-tickets", `MY TICKETS [${myTickets.length}]`], ["all-tickets", `ALL TICKETS [${tickets.length}]`]].map(([k, l]) => (
           <button key={k} onClick={() => { setTab(k); setShowDetail(null); }} style={{ padding: "12px 20px", border: "none", borderBottom: tab === k ? "2px solid #fff" : "2px solid transparent", cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", ...mono, background: "transparent", color: tab === k ? C.white : C.textMuted, transition: "all .1s" }}>{l}</button>
         ))}
       </div>
@@ -150,8 +159,49 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
         </div>
       )}
 
+      {/* All Tickets */}
+      {tab === "all-tickets" && !showDetail && (
+        <div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+            <select style={{ ...selectS, flex: 1 }} value={allFilter.dept} onChange={e => setAF("dept", e.target.value)}>
+              <option value="All">All Departments</option>
+              {(config.departments || []).map(d => <option key={d}>{d}</option>)}
+            </select>
+            <select style={{ ...selectS, flex: 1 }} value={allFilter.priority} onChange={e => setAF("priority", e.target.value)}>
+              <option value="All">All Priorities</option>
+              {PRIORITIES.map(p => <option key={p}>{p}</option>)}
+            </select>
+            <select style={{ ...selectS, flex: 1 }} value={allFilter.dcc} onChange={e => setAF("dcc", e.target.value)}>
+              <option value="All">All Tools</option>
+              {(config.dccTools || []).map(d => <option key={d}>{d}</option>)}
+            </select>
+          </div>
+          {allTickets.length === 0 ? (
+            <div style={{ textAlign: "center", padding: 60, color: C.textDim, ...mono, fontSize: 13 }}>NO TICKETS</div>
+          ) : allTickets.map(t => (
+            <div key={t.id} onClick={() => setShowDetail(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                  <span style={{ fontSize: 11, color: C.textMuted, ...mono }}>{t.id}</span>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: C.white }}>{t.title}</span>
+                </div>
+                <StatusTag status={t.status} />
+              </div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <PriorityTag priority={t.priority} /><TypeTag type={t.type} />
+                <span style={{ fontSize: 11, color: C.textDim, ...mono }}>{t.department}</span>
+                {t.dcc && t.dcc !== "N/A" && <span style={{ fontSize: 11, color: C.textDim, ...mono }}>{t.dcc}</span>}
+                <span style={{ flex: 1 }} />
+                <span style={{ fontSize: 11, color: C.textDim, ...mono }}>{t.reporter}</span>
+                <span style={{ fontSize: 11, color: C.textDim, ...mono }}>{t.created}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Ticket detail */}
-      {tab === "my-tickets" && detailTicket && (
+      {(tab === "my-tickets" || tab === "all-tickets") && detailTicket && (
         <div>
           <button style={{ ...btnS, marginBottom: 24, fontSize: 11 }} onClick={() => setShowDetail(null)}>&larr; BACK</button>
           <div style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 16, marginBottom: 20 }}>
@@ -477,39 +527,52 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
 // LOGIN
 // ═══════════════════════════════════════════════════════════════════════
 function LoginScreen({ onLogin }) {
-  const [username, setUsername]       = useState("");
-  const [lookupState, setLookupState] = useState("idle"); // idle | loading | found | not_found | offline
-  const [employee, setEmployee]       = useState(null);
-  const [displayName, setDisplayName] = useState("");
-  const [department, setDepartment]   = useState("");
-  const [saving, setSaving]           = useState(false);
-  const [error, setError]             = useState("");
+  const [username, setUsername]               = useState("");
+  const [lookupState, setLookupState]         = useState("idle"); // idle | loading | found | not_found | offline
+  const [employee, setEmployee]               = useState(null);
+  const [displayName, setDisplayName]         = useState("");
+  const [department, setDepartment]           = useState("");
+  const [requiresPassword, setRequiresPassword] = useState(false);
+  const [password, setPassword]               = useState("");
+  const [saving, setSaving]                   = useState(false);
+  const [error, setError]                     = useState("");
 
   const handleLookup = async () => {
     const uname = username.trim().toLowerCase();
     if (!uname) return;
-    setLookupState("loading"); setEmployee(null);
-    try {
-      const emp = await api.get(`/api/auth/lookup/${encodeURIComponent(uname)}`);
-      setEmployee(emp); setLookupState("found");
-    } catch (e) {
-      const msg = (e.message || "").toLowerCase();
+    setLookupState("loading"); setEmployee(null); setRequiresPassword(false); setPassword("");
+    const [empResult, preflightResult] = await Promise.allSettled([
+      api.get(`/api/auth/lookup/${encodeURIComponent(uname)}`),
+      api.get(`/api/auth/preflight/${encodeURIComponent(uname)}`),
+    ]);
+    if (empResult.status === "fulfilled") {
+      setEmployee(empResult.value); setLookupState("found");
+    } else {
+      const msg = (empResult.reason?.message || "").toLowerCase();
       setLookupState(msg.includes("not found") ? "not_found" : "offline");
+    }
+    if (preflightResult.status === "fulfilled") {
+      setRequiresPassword(preflightResult.value.requires_password);
     }
   };
 
   const handleLogin = async () => {
     const uname = username.trim().toLowerCase();
     if (!uname) { setError("Username required"); return; }
+    if (requiresPassword && !password) { setError("Password required"); return; }
     setSaving(true); setError("");
-    const payload = employee
+    const base = employee
       ? { username: uname, display_name: employee.display_name, department: employee.department }
       : { username: uname, display_name: displayName.trim() || uname, department };
+    const payload = requiresPassword ? { ...base, password } : base;
     try {
       const user = await api.post("/api/auth/login", payload);
       localStorage.setItem("argus_user", JSON.stringify(user));
       onLogin(user);
-    } catch (e) { setError("Connection failed: " + e.message); }
+    } catch (e) {
+      const msg = (e.message || "").toLowerCase();
+      setError(msg.includes("invalid password") ? "Invalid password" : "Connection failed: " + e.message);
+    }
     setSaving(false);
   };
 
@@ -590,6 +653,22 @@ function LoginScreen({ onLogin }) {
         {lookupState === "idle" && (
           <div style={{ marginBottom: 24, fontSize: 11, color: C.textDim, ...mono }}>
             Enter your OS username and click LOOK UP to continue.
+          </div>
+        )}
+
+        {/* Password field — shown for TD users */}
+        {requiresPassword && canSignIn && (
+          <div style={{ marginBottom: 24 }}>
+            <label style={labelS}>Password *</label>
+            <input
+              type="password"
+              style={inputS}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              onKeyDown={e => { if (e.key === "Enter") handleLogin(); }}
+              autoFocus
+            />
           </div>
         )}
 
