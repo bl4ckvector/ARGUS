@@ -11,7 +11,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from argus.api.limiter import limiter
-from argus.api import auth, users, tickets, admin
+from argus.api import auth, users, tickets, admin, attachments
 from argus.api import config as studio_config
 
 STATIC_DIR = Path(__file__).parent.parent.parent / "static"
@@ -53,6 +53,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(tickets.router)
 app.include_router(admin.router)
+app.include_router(attachments.router)
 app.include_router(studio_config.router)
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

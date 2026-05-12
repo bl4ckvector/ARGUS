@@ -29,6 +29,14 @@ BACKUP_DIR = os.environ.get(
     str(BASE_DIR / "backups"),
 )
 
+# Attachment storage
+ATTACHMENTS_DIR = os.environ.get(
+    "ARGUS_ATTACHMENTS_DIR",
+    str(BASE_DIR / "data" / "attachments"),
+)
+MAX_ATTACHMENT_BYTES: int = 10 * 1024 * 1024  # 10 MB
+ALLOWED_IMAGE_TYPES: set[str] = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+
 # ── Server ──────────────────────────────────────────────────────────────
 HOST = os.environ.get("ARGUS_HOST", "0.0.0.0")  # Bind to all interfaces for LAN access
 PORT = int(os.environ.get("ARGUS_PORT", "8002"))

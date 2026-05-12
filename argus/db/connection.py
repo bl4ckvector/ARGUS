@@ -105,6 +105,18 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_tickets_reporter   ON tickets(reporter);
             CREATE INDEX IF NOT EXISTS idx_tickets_assignee   ON tickets(assignee);
             CREATE INDEX IF NOT EXISTS idx_comments_ticket    ON comments(ticket_id);
+
+            CREATE TABLE IF NOT EXISTS attachments (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticket_id   TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+                filename    TEXT NOT NULL,
+                orig_name   TEXT NOT NULL,
+                mime_type   TEXT NOT NULL,
+                size        INTEGER NOT NULL,
+                uploaded_by TEXT NOT NULL,
+                created     TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_attachments_ticket ON attachments(ticket_id);
         """)
         conn.execute("INSERT OR IGNORE INTO counters (name, val) VALUES ('ticket_seq', 0)")
         conn.execute(

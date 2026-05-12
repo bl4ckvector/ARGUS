@@ -115,7 +115,6 @@ function ProfileTab({ user, onUpdate }) {
 function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpdate }) {
   const [tab, setTab] = useState("submit");
   const [showDetail, setShowDetail] = useState(null);
-  const [comment, setComment] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [detailFull, setDetailFull] = useState(null);
@@ -151,11 +150,9 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
     setSaving(false);
   };
 
-  const handleComment = async () => {
-    if (!comment.trim() || !showDetail) return;
-    await api.post(`/api/tickets/${showDetail}/comments`, { text: comment });
-    setComment("");
-    api.get(`/api/tickets/${showDetail}`).then(setDetailFull).catch(() => {});
+  const handleComment = async (ticketId, text) => {
+    await api.post(`/api/tickets/${ticketId}/comments`, { text });
+    api.get(`/api/tickets/${ticketId}`).then(setDetailFull).catch(() => {});
     onRefresh();
   };
 
@@ -293,12 +290,72 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
               <div style={{ fontSize: 13, color: C.text }}>{c.text}</div>
             </div>
           ))}
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-            <input style={{ ...inputS, flex: 1 }} placeholder="Add comment..." value={comment} onChange={e => setComment(e.target.value)} onKeyDown={e => { if (e.key === "Enter") handleComment(); }} />
-            <button style={btnWhite} onClick={handleComment}>SEND</button>
-          </div>
+          <CommentBox ticketId={detailTicket.id} onSubmit={handleComment} />
+          <AttachmentSection ticketId={detailTicket.id} />
         </div>
       )}
+    </div>
+  );
+}
+
+function fmtBytes(b) {
+  if (b < 1024) return b + " B";
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+  return (b / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function AttachmentSection({ ticketId }) {
+  const [attachments, setAttachments] = useState([]);
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    api.get(`/api/tickets/${ticketId}/attachments`).then(setAttachments).catch(() => {});
+  }, [ticketId]);
+
+  const handleUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const att = await api.upload(`/api/tickets/${ticketId}/attachments`, fd);
+      setAttachments(prev => [...prev, att]);
+    } catch (err) { alert("Upload failed: " + err.message); }
+    setUploading(false);
+    e.target.value = "";
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm("Delete attachment?")) return;
+    await api.del(`/api/attachments/${id}`);
+    setAttachments(prev => prev.filter(a => a.id !== id));
+  };
+
+  return (
+    <div style={{ marginTop: 20 }}>
+      <Divider />
+      <div style={labelS}>ATTACHMENTS [{attachments.length}]</div>
+      {attachments.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 10, marginBottom: 12 }}>
+          {attachments.map(a => (
+            <div key={a.id} style={{ position: "relative" }}>
+              <a href={`/api/attachments/${a.id}`} target="_blank" rel="noopener noreferrer">
+                <img src={`/api/attachments/${a.id}`} alt={a.orig_name}
+                  style={{ width: 90, height: 90, objectFit: "cover", border: `1px solid ${C.border}`, display: "block", cursor: "pointer" }} />
+              </a>
+              <div style={{ fontSize: 9, color: C.textMuted, ...mono, marginTop: 3, width: 90, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={a.orig_name}>{a.orig_name}</div>
+              <div style={{ fontSize: 9, color: C.textDim, ...mono }}>{fmtBytes(a.size)}</div>
+              <button onClick={() => handleDelete(a.id)}
+                style={{ position: "absolute", top: 3, right: 3, background: "rgba(0,0,0,.75)", border: "none", color: C.white, cursor: "pointer", fontSize: 11, lineHeight: 1, padding: "2px 5px" }}>×</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <label style={{ ...btnS, display: "inline-block", cursor: "pointer", marginTop: 8, opacity: uploading ? 0.5 : 1 }}>
+        {uploading ? "UPLOADING..." : "+ ATTACH IMAGE"}
+        <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" style={{ display: "none" }} onChange={handleUpload} disabled={uploading} />
+      </label>
     </div>
   );
 }
@@ -471,6 +528,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
             </div>
           ))}
           <CommentBox ticketId={t.id} onSubmit={handleComment} />
+          <AttachmentSection ticketId={t.id} />
         </div>
       </div>
     );
