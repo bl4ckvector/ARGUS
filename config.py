@@ -94,5 +94,5 @@ DCC_TOOLS = [
 KITE_BOT_TOKEN: str = os.environ.get("KITE_BOT_TOKEN", "")
 
 # Base URL of this Argus server, used to generate ticket links in DMs.
-# Example: "http://10.190.12.127:8002"  — leave empty to omit links.
+# Example: "http://10.190.12.205:8002"  — leave empty to omit links.
 ARGUS_URL: str = os.environ.get("ARGUS_URL", "")
