@@ -47,9 +47,72 @@ function Avatar({ name, size = 20 }) {
 function Divider() { return <div style={{ height: 1, background: C.border, margin: "16px 0" }} />; }
 
 // ═══════════════════════════════════════════════════════════════════════
+// PROFILE TAB
+// ═══════════════════════════════════════════════════════════════════════
+function ProfileTab({ user, onUpdate }) {
+  const [discordId, setDiscordId] = useState(user?.discord_id || "");
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  const handleSave = async () => {
+    if (discordId && !/^\d{17,20}$/.test(discordId)) {
+      setMsg({ ok: false, text: "Must be a 17–20 digit number (or empty to remove)." });
+      return;
+    }
+    setSaving(true); setMsg(null);
+    try {
+      const updated = await api.patch(`/api/users/${user.username}`, { discord_id: discordId });
+      onUpdate(updated);
+      setMsg({ ok: true, text: "Saved." });
+      setTimeout(() => setMsg(null), 3000);
+    } catch (e) { setMsg({ ok: false, text: e.message }); }
+    setSaving(false);
+  };
+
+  const idValid = discordId && /^\d{17,20}$/.test(discordId);
+
+  return (
+    <div>
+      <div style={{ marginBottom: 32 }}>
+        <div style={{ ...labelS, marginBottom: 16 }}>ACCOUNT</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+          {[["Username", user.username], ["Display Name", user.display_name], ["Department", user.department || "—"], ["Role", user.role.toUpperCase()]].map(([l, v]) => (
+            <div key={l}>
+              <div style={labelS}>{l}</div>
+              <div style={{ fontSize: 13, color: C.text, ...mono, padding: "6px 0" }}>{v}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <Divider />
+      <div>
+        <div style={{ ...labelS, marginBottom: 6 }}>DISCORD NOTIFICATIONS</div>
+        <div style={{ fontSize: 11, color: C.textDim, ...mono, marginBottom: 16, lineHeight: 1.7 }}>
+          Paste your Discord User ID to receive DM notifications for ticket events.<br />
+          To find it: Discord Settings → Advanced → enable Developer Mode,<br />
+          then right-click your name anywhere → Copy User ID.
+        </div>
+        <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+          <input
+            style={{ ...inputS, flex: 1 }}
+            value={discordId}
+            onChange={e => { setDiscordId(e.target.value); setMsg(null); }}
+            placeholder="e.g. 123456789012345678"
+          />
+          <button style={btnWhite} onClick={handleSave} disabled={saving}>{saving ? "..." : "SAVE"}</button>
+        </div>
+        {msg && <div style={{ fontSize: 11, ...mono, color: msg.ok ? C.done : C.critical, marginTop: 4 }}>{msg.text}</div>}
+        {!msg && !discordId && <div style={{ fontSize: 11, ...mono, color: C.textDim, marginTop: 4 }}>Not set — notifications disabled.</div>}
+        {!msg && idValid && <div style={{ fontSize: 11, ...mono, color: C.done, marginTop: 4 }}>Notifications active.</div>}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // ARTIST PORTAL
 // ═══════════════════════════════════════════════════════════════════════
-function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
+function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpdate }) {
   const [tab, setTab] = useState("submit");
   const [showDetail, setShowDetail] = useState(null);
   const [comment, setComment] = useState("");
@@ -100,7 +163,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 20px" }}>
       {/* Tabs */}
       <div style={{ display: "flex", gap: 0, marginBottom: 32, borderBottom: `1px solid ${C.border}` }}>
-        {[["submit", "REPORT ISSUE"], ["my-tickets", `MY TICKETS [${myTickets.length}]`], ["all-tickets", `ALL TICKETS [${tickets.length}]`]].map(([k, l]) => (
+        {[["submit", "REPORT ISSUE"], ["my-tickets", `MY TICKETS [${myTickets.length}]`], ["all-tickets", `ALL TICKETS [${tickets.length}]`], ["profile", "PROFILE"]].map(([k, l]) => (
           <button key={k} onClick={() => { setTab(k); setShowDetail(null); }} style={{ padding: "12px 20px", border: "none", borderBottom: tab === k ? "2px solid #fff" : "2px solid transparent", cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", ...mono, background: "transparent", color: tab === k ? C.white : C.textMuted, transition: "all .1s" }}>{l}</button>
         ))}
       </div>
@@ -202,6 +265,9 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
         </div>
       )}
 
+      {/* Profile */}
+      {tab === "profile" && <ProfileTab user={user} onUpdate={onUserUpdate} />}
+
       {/* Ticket detail */}
       {(tab === "my-tickets" || tab === "all-tickets") && detailTicket && (
         <div>
@@ -237,6 +303,21 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh }) {
   );
 }
 
+function CommentBox({ ticketId, onSubmit }) {
+  const [text, setText] = useState("");
+  const submit = async () => {
+    if (!text.trim()) return;
+    await onSubmit(ticketId, text);
+    setText("");
+  };
+  return (
+    <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+      <input style={{ ...inputS, flex: 1 }} placeholder="Comment..." value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submit(); }} />
+      <button style={btnWhite} onClick={submit}>SEND</button>
+    </div>
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // TD DASHBOARD
 // ═══════════════════════════════════════════════════════════════════════
@@ -249,8 +330,11 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
   const [filterDept, setFilterDept] = useState("All");
   const [filterPriority, setFilterPriority] = useState("All");
   const [filterType, setFilterType] = useState("All");
-  const [comment, setComment] = useState("");
   const [detailFull, setDetailFull] = useState(null);
+  const [teamEditUser, setTeamEditUser]           = useState(null);
+  const [teamEditDiscordId, setTeamEditDiscordId] = useState("");
+  const [teamEditMsg, setTeamEditMsg]             = useState(null);
+  const [teamEditSaving, setTeamEditSaving]       = useState(false);
 
   const team        = config.team        || ["Unassigned"];
   const departments = config.departments || [];
@@ -287,14 +371,19 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
   };
   const changeStatus  = async (id, status) => { await api.patch(`/api/tickets/${id}`, { status }); onRefresh(); setDetail(d => d && d.id === id ? { ...d, status } : d); };
   const handleDelete  = async (id) => { if (!confirm("Delete?")) return; await api.del(`/api/tickets/${id}`); setDetail(null); onRefresh(); };
-  const handleComment = async (tid) => {
-    if (!comment.trim()) return;
-    await api.post(`/api/tickets/${tid}/comments`, { text: comment });
-    setComment("");
+  const handleComment = async (tid, text) => {
+    await api.post(`/api/tickets/${tid}/comments`, { text });
     api.get(`/api/tickets/${tid}`).then(setDetailFull).catch(() => {});
     onRefresh();
   };
   const handleExport  = async () => { const d = await api.get("/api/export"); const b = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = "argus-export.json"; a.click(); URL.revokeObjectURL(u); };
+  const handleSyncDir = async () => {
+    try {
+      const r = await api.post("/api/admin/sync-directory", {});
+      alert(`Directory sync complete — ${r.added} new users added, ${r.skipped} already existed.`);
+      loadData();
+    } catch (e) { alert("Sync failed: " + e.message); }
+  };
 
   // ── Card ──
   const Card = ({ ticket: t }) => (
@@ -361,7 +450,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
             </div>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 24 }}>
-            {[["STATUS", <StatusTag status={t.status} />], ["PRIORITY", <PriorityTag priority={t.priority} />], ["TYPE", <TypeTag type={t.type} />], ["DEPT", t.department], ["ASSIGNEE", t.assignee], ["DCC", t.dcc || "—"], ["SHOT", t.shot || "—"], ["DUE", t.due || "—"]].map(([l, v], i) => (
+            {[["STATUS", <StatusTag status={t.status} />], ["PRIORITY", <PriorityTag priority={t.priority} />], ["TYPE", <TypeTag type={t.type} />], ["DEPT", t.department], ["REPORTER", t.reporter || "—"], ["ASSIGNEE", t.assignee], ["DCC", t.dcc || "—"], ["SHOT", t.shot || "—"], ["DUE", t.due || "—"]].map(([l, v], i) => (
               <div key={i}><div style={{ ...labelS, marginBottom: 3 }}>{l}</div><div style={{ fontSize: 13, color: C.text }}>{v}</div></div>
             ))}
           </div>
@@ -381,10 +470,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
               <div style={{ fontSize: 13, color: C.text }}>{c.text}</div>
             </div>
           ))}
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-            <input style={{ ...inputS, flex: 1 }} placeholder="Comment..." value={comment} onChange={e => setComment(e.target.value)} onKeyDown={e => { if (e.key === "Enter") handleComment(t.id); }} />
-            <button style={btnWhite} onClick={() => handleComment(t.id)}>SEND</button>
-          </div>
+          <CommentBox ticketId={t.id} onSubmit={handleComment} />
         </div>
       </div>
     );
@@ -396,7 +482,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
       <div style={{ width: 200, background: C.surface, borderRight: `1px solid ${C.border}`, padding: "20px 0", overflowY: "auto", flexShrink: 0 }}>
         <div style={{ padding: "0 16px", marginBottom: 24 }}>
           <div style={{ ...labelS, marginBottom: 10 }}>VIEW</div>
-          {[["kanban", "BOARD"], ["list", "LIST"], ["stats", "STATS"]].map(([k, l]) => (
+          {[["kanban", "BOARD"], ["list", "LIST"], ["stats", "STATS"], ["team", "TEAM"]].map(([k, l]) => (
             <div key={k} onClick={() => setView(k)} style={{ padding: "5px 8px", cursor: "pointer", fontSize: 12, ...mono, fontWeight: 600, borderLeft: view === k ? "2px solid #fff" : "2px solid transparent", color: view === k ? C.white : C.textMuted, marginBottom: 2 }}>{l}</div>
           ))}
         </div>
@@ -429,6 +515,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <input style={{ ...inputS, width: 280 }} placeholder="SEARCH..." value={search} onChange={e => setSearch(e.target.value)} />
           <div style={{ display: "flex", gap: 8 }}>
+            <button style={btnS} onClick={handleSyncDir}>SYNC DIR</button>
             <button style={btnS} onClick={handleExport}>EXPORT</button>
             <button style={btnWhite} onClick={() => { setEditTarget(null); setModal("create"); }}>+ NEW</button>
           </div>
@@ -518,9 +605,75 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
             </div>
           </div>
         )}
+        {/* Team */}
+        {view === "team" && (
+          <div>
+            <div style={{ marginBottom: 16, fontSize: 11, color: C.textMuted, ...mono }}>{(config.users || []).length} MEMBERS</div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr>
+                {["USERNAME", "NAME", "DEPARTMENT", "ROLE", "DISCORD ID", ""].map(h => (
+                  <th key={h} style={{ textAlign: "left", padding: "8px 10px", ...labelS, borderBottom: `1px solid ${C.border}`, background: C.surface, position: "sticky", top: 0, zIndex: 1, marginBottom: 0 }}>{h}</th>
+                ))}
+              </tr></thead>
+              <tbody>
+                {(config.users || []).map(u => (
+                  <tr key={u.username} style={{ borderBottom: `1px solid ${C.border}` }} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = ""}>
+                    <td style={{ padding: "8px 10px", fontSize: 11, ...mono, color: C.textMuted }}>{u.username}</td>
+                    <td style={{ padding: "8px 10px", fontSize: 13, color: C.white }}>{u.display_name}</td>
+                    <td style={{ padding: "8px 10px", fontSize: 11, ...mono, color: C.textMuted }}>{u.department || "—"}</td>
+                    <td style={{ padding: "8px 10px", fontSize: 11, ...mono }}><span style={{ color: u.role === "td" ? C.medium : C.textMuted }}>{u.role.toUpperCase()}</span></td>
+                    <td style={{ padding: "8px 10px", fontSize: 11, ...mono, color: u.discord_id ? C.done : C.textDim }}>{u.discord_id || "—"}</td>
+                    <td style={{ padding: "8px 10px" }}>
+                      <button style={{ ...btnS, fontSize: 10, padding: "3px 10px" }} onClick={() => { setTeamEditUser(u); setTeamEditDiscordId(u.discord_id || ""); setTeamEditMsg(null); }}>EDIT</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
       {(modal === "create" || modal === "edit") && <EditModal />}
-      {detail && !modal && <DetailView />}
+      {detail && !modal && DetailView()}
+      {teamEditUser && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }} onClick={() => setTeamEditUser(null)}>
+          <div style={{ background: C.surface, border: `1px solid ${C.border}`, padding: 28, width: 440 }} onClick={e => e.stopPropagation()}>
+            <div style={{ fontSize: 12, fontWeight: 700, ...mono, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>Edit Discord ID</div>
+            <div style={{ fontSize: 11, color: C.textMuted, ...mono, marginBottom: 20 }}>{teamEditUser.display_name} · {teamEditUser.username}</div>
+            <div style={{ fontSize: 11, color: C.textDim, ...mono, marginBottom: 12, lineHeight: 1.7 }}>
+              Paste the user's Discord User ID (17–20 digits).<br />
+              Leave empty to clear and disable notifications for this user.
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <input
+                style={inputS}
+                value={teamEditDiscordId}
+                onChange={e => { setTeamEditDiscordId(e.target.value); setTeamEditMsg(null); }}
+                placeholder="e.g. 123456789012345678"
+                autoFocus
+              />
+            </div>
+            {teamEditMsg && <div style={{ fontSize: 11, ...mono, color: teamEditMsg.ok ? C.done : C.critical, marginBottom: 12 }}>{teamEditMsg.text}</div>}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button style={btnS} onClick={() => setTeamEditUser(null)}>CANCEL</button>
+              <button style={btnWhite} disabled={teamEditSaving} onClick={async () => {
+                if (teamEditDiscordId && !/^\d{17,20}$/.test(teamEditDiscordId)) {
+                  setTeamEditMsg({ ok: false, text: "Must be 17–20 digits, or empty to clear." });
+                  return;
+                }
+                setTeamEditSaving(true); setTeamEditMsg(null);
+                try {
+                  await api.patch(`/api/users/${teamEditUser.username}`, { discord_id: teamEditDiscordId });
+                  onRefresh();
+                  setTeamEditMsg({ ok: true, text: "Saved." });
+                  setTimeout(() => setTeamEditUser(null), 1000);
+                } catch (e) { setTeamEditMsg({ ok: false, text: e.message }); }
+                setTeamEditSaving(false);
+              }}>{teamEditSaving ? "..." : "SAVE"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -722,8 +875,9 @@ function App() {
     return () => clearInterval(iv);
   }, [user]);
 
-  const handleLogin  = (u) => { setApiUser(u.username); setUser(u); setRole(u.role); setLoading(true); loadData(); };
-  const handleLogout = ()  => { localStorage.removeItem("argus_user"); setUser(null); setTickets([]); };
+  const handleLogin      = (u) => { setApiUser(u.username); setUser(u); setRole(u.role); setLoading(true); loadData(); };
+  const handleLogout     = ()  => { localStorage.removeItem("argus_user"); setUser(null); setTickets([]); };
+  const handleUserUpdate = (u) => { setUser(u); setRole(u.role); localStorage.setItem("argus_user", JSON.stringify(u)); };
 
   if (!user) return <LoginScreen onLogin={handleLogin} />;
   if (loading) return <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100vh", background: C.bg, color: C.textDim, ...mono, fontSize: 12, textTransform: "uppercase", letterSpacing: "0.1em" }}>LOADING...</div>;
@@ -754,7 +908,7 @@ function App() {
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         {role === "artist" || user.role === "artist"
-          ? <ArtistPortal tickets={tickets} currentUser={currentUser} config={config} onRefresh={loadData} />
+          ? <ArtistPortal tickets={tickets} currentUser={currentUser} config={config} onRefresh={loadData} user={user} onUserUpdate={handleUserUpdate} />
           : <TDDashboard  tickets={tickets} config={config} currentUser={currentUser} onRefresh={loadData} />
         }
       </div>

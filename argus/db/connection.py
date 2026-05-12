@@ -109,9 +109,9 @@ def init_db() -> None:
         conn.execute("INSERT OR IGNORE INTO counters (name, val) VALUES ('ticket_seq', 0)")
         conn.execute(
             """UPDATE counters
-               SET val = (SELECT COALESCE(MAX(CAST(SUBSTR(id, 5) AS INTEGER)), 0) FROM tickets)
+               SET val = (SELECT COALESCE(MAX(CAST(SUBSTR(id, 14) AS INTEGER)), 0) FROM tickets WHERE id LIKE 'ZFX-________-%')
                WHERE name = 'ticket_seq'
-               AND val < (SELECT COALESCE(MAX(CAST(SUBSTR(id, 5) AS INTEGER)), 0) FROM tickets)"""
+               AND val < (SELECT COALESCE(MAX(CAST(SUBSTR(id, 14) AS INTEGER)), 0) FROM tickets WHERE id LIKE 'ZFX-________-%')"""
         )
 
     # Schema migrations — idempotent

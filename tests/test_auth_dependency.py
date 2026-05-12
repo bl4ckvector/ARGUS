@@ -27,13 +27,13 @@ def test_unknown_user_returns_401(client):
 
 def test_artist_on_td_delete_returns_403(client, tmp_db):
     _seed("artist1")
-    r = client.delete("/api/tickets/VFX-0001", headers={"X-Argus-User": "artist1"})
+    r = client.delete("/api/tickets/ZFX-12052026-001", headers={"X-Argus-User": "artist1"})
     assert r.status_code == 403
 
 
 def test_td_reaches_delete_endpoint(client, tmp_db):
     _seed("tduser", role="td")
-    r = client.delete("/api/tickets/VFX-9999", headers={"X-Argus-User": "tduser"})
+    r = client.delete("/api/tickets/ZFX-99999999-999", headers={"X-Argus-User": "tduser"})
     assert r.status_code == 404  # 404 not 403 — auth passed
 
 

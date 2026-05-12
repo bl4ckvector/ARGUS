@@ -110,7 +110,8 @@ def create_ticket(data: dict) -> dict:
             num = conn.execute(
                 "SELECT val FROM counters WHERE name = 'ticket_seq'"
             ).fetchone()["val"]
-            ticket_id = f"VFX-{num:04d}"
+            date_str = datetime.now().strftime("%d%m%Y")
+            ticket_id = f"ZFX-{date_str}-{num:03d}"
 
         conn.execute(
             """INSERT INTO tickets

@@ -16,6 +16,7 @@ from argus.db.users import (
     has_password,
     verify_password,
     set_password,
+    sync_from_directory,
 )
 from argus.db.tickets import (
     list_tickets,
@@ -33,7 +34,7 @@ __all__ = [
     "TICKET_FIELD_MAP", "TICKET_UPDATE_FIELDS", "TICKET_DB_TO_API",
     "row_to_ticket", "row_to_ticket_summary", "row_to_comment",
     "register_user", "get_user", "get_all_users", "update_user_role", "update_user_profile",
-    "has_password", "verify_password", "set_password",
+    "has_password", "verify_password", "set_password", "sync_from_directory",
     "list_tickets", "get_ticket", "get_all_tickets", "create_ticket", "update_ticket", "delete_ticket",
     "add_comment",
     "backup_db", "export_json", "import_json",

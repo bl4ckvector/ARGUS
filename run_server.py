@@ -72,10 +72,28 @@ def _ensure_td_users() -> None:
             )
 
 
+def _sync_directory() -> None:
+    """Pull all active staff from ZFX Directory and pre-register them in Argus."""
+    import json
+    import urllib.request
+    import urllib.error
+    import argus.db as db
+    from config import ZFXDIRECTORY_URL
+    try:
+        url = f"{ZFXDIRECTORY_URL}/api/employees"
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            employees = json.loads(resp.read())
+        result = db.sync_from_directory(employees)
+        log.info("Directory sync: %d users added, %d already existed", result["added"], result["skipped"])
+    except Exception as exc:
+        log.warning("Directory sync skipped (ZFX Directory unreachable): %s", exc)
+
+
 def main() -> None:
     import argus.db as db
     db.init_db()
     _ensure_td_users()
+    _sync_directory()
 
     _start_scheduler()
 

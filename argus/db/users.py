@@ -120,3 +120,28 @@ def set_password(username: str, password: str) -> bool:
             (hashed, username.strip().lower()),
         )
         return cur.rowcount > 0
+
+
+def sync_from_directory(employees: list[dict]) -> dict:
+    """Register any directory employee not yet in the users table.
+
+    Existing users are untouched — their role, discord_id, and password are preserved.
+    Returns a summary: {"added": int, "skipped": int, "total": int}.
+    """
+    added = 0
+    skipped = 0
+    for emp in employees:
+        username = (emp.get("username") or "").strip().lower()
+        if not username:
+            continue
+        existing = get_user(username)
+        if existing:
+            skipped += 1
+        else:
+            register_user(
+                username=username,
+                display_name=emp.get("display_name") or username,
+                department=emp.get("department") or "",
+            )
+            added += 1
+    return {"added": added, "skipped": skipped, "total": added + skipped}
