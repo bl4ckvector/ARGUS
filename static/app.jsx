@@ -743,8 +743,6 @@ function LoginScreen({ onLogin }) {
   const [username, setUsername]               = useState("");
   const [lookupState, setLookupState]         = useState("idle"); // idle | loading | found | not_found | offline
   const [employee, setEmployee]               = useState(null);
-  const [displayName, setDisplayName]         = useState("");
-  const [department, setDepartment]           = useState("");
   const [requiresPassword, setRequiresPassword] = useState(false);
   const [password, setPassword]               = useState("");
   const [saving, setSaving]                   = useState(false);
@@ -774,23 +772,22 @@ function LoginScreen({ onLogin }) {
     if (!uname) { setError("Username required"); return; }
     if (requiresPassword && !password) { setError("Password required"); return; }
     setSaving(true); setError("");
-    const base = employee
-      ? { username: uname, display_name: employee.display_name, department: employee.department }
-      : { username: uname, display_name: displayName.trim() || uname, department };
-    const payload = requiresPassword ? { ...base, password } : base;
+    const payload = { username: uname, ...(requiresPassword ? { password } : {}) };
     try {
       const user = await api.post("/api/auth/login", payload);
       localStorage.setItem("argus_user", JSON.stringify(user));
       onLogin(user);
     } catch (e) {
       const msg = (e.message || "").toLowerCase();
-      setError(msg.includes("invalid password") ? "Invalid password" : "Connection failed: " + e.message);
+      if (msg.includes("invalid password")) setError("Invalid password.");
+      else if (msg.includes("not registered")) setError("You are not registered in ZFX Directory — contact your supervisor.");
+      else if (msg.includes("unreachable")) setError("ZFX Directory is offline — contact IT.");
+      else setError("Connection failed: " + e.message);
     }
     setSaving(false);
   };
 
-  const showManual  = lookupState === "not_found" || lookupState === "offline";
-  const canSignIn   = lookupState === "found" || showManual;
+  const canSignIn = lookupState === "found" || lookupState === "offline";
 
   return (
     <div style={{ background: C.bg, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -834,32 +831,25 @@ function LoginScreen({ onLogin }) {
           </div>
         )}
 
-        {/* Not in directory — manual fields */}
+        {/* Not in directory — hard block */}
         {lookupState === "not_found" && (
-          <div style={{ border: `1px solid ${C.high}`, padding: "10px 12px", marginBottom: 16, fontSize: 11, color: C.high, ...mono }}>
-            NOT IN DIRECTORY — fill in your details below
+          <div style={{ border: `1px solid ${C.critical}`, padding: "14px 16px", marginBottom: 20 }}>
+            <div style={{ fontSize: 10, color: C.critical, ...mono, fontWeight: 700, letterSpacing: "0.1em", marginBottom: 6 }}>ACCESS DENIED</div>
+            <div style={{ fontSize: 12, color: C.text, lineHeight: 1.6 }}>
+              <strong>{username.trim()}</strong> is not registered in ZFX Directory.<br />
+              Contact your supervisor or IT to have your account set up.
+            </div>
           </div>
         )}
 
-        {/* Directory offline — manual fields */}
+        {/* Directory offline */}
         {lookupState === "offline" && (
-          <div style={{ border: `1px solid ${C.border}`, padding: "10px 12px", marginBottom: 16, fontSize: 11, color: C.textMuted, ...mono }}>
-            DIRECTORY OFFLINE — enter details manually
+          <div style={{ border: `1px solid ${C.border}`, padding: "14px 16px", marginBottom: 20 }}>
+            <div style={{ fontSize: 10, color: C.textMuted, ...mono, fontWeight: 700, letterSpacing: "0.1em", marginBottom: 6 }}>DIRECTORY OFFLINE</div>
+            <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6 }}>
+              ZFX Directory is unreachable. If you already have an Argus account, you can still sign in.
+            </div>
           </div>
-        )}
-
-        {/* Manual fallback */}
-        {showManual && (
-          <>
-            <div style={{ marginBottom: 16 }}>
-              <label style={labelS}>Display Name</label>
-              <input style={inputS} value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="First Last" onKeyDown={e => { if (e.key === "Enter") handleLogin(); }} />
-            </div>
-            <div style={{ marginBottom: 24 }}>
-              <label style={labelS}>Department</label>
-              <input style={inputS} value={department} onChange={e => setDepartment(e.target.value)} placeholder="Pipeline, Lighting, FX..." onKeyDown={e => { if (e.key === "Enter") handleLogin(); }} />
-            </div>
-          </>
         )}
 
         {/* Idle prompt */}

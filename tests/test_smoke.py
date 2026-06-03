@@ -6,11 +6,9 @@ Full lifecycle smoke test: login -> create -> comment -> update -> export -> del
 def test_full_lifecycle(client, tmp_db):
     import argus.db as db
 
-    # 1. Login (auto-register)
-    r = client.post(
-        "/api/auth/login",
-        json={"username": "alice", "display_name": "Alice Liddell", "department": "Pipeline"},
-    )
+    # 1. Pre-register alice (simulates directory sync) then login
+    db.register_user("alice", "Alice Liddell", "Pipeline")
+    r = client.post("/api/auth/login", json={"username": "alice"})
     assert r.status_code == 200
     assert r.json()["username"] == "alice"
 

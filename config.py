@@ -5,11 +5,17 @@ Edit these values to match your studio environment.
 """
 
 import os
+import sys
 from pathlib import Path
 
 # ── Paths ───────────────────────────────────────────────────────────────
-# Where this script lives
-BASE_DIR = Path(__file__).resolve().parent
+# Nuitka sets __compiled__ in every compiled module's namespace.
+# When compiled, resolve paths relative to the exe; in dev, use __file__.
+try:
+    __compiled__  # noqa: F821
+    BASE_DIR = Path(sys.executable).parent
+except NameError:
+    BASE_DIR = Path(__file__).resolve().parent
 
 # Database location — change this to your shared network drive path
 # Examples:

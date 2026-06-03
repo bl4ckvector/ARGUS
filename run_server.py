@@ -21,11 +21,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# Load .env from the project root before importing config so env vars are available.
+# Nuitka sets __compiled__ in every compiled module's namespace.
+# Resolve .env relative to the exe when compiled; relative to this file in dev.
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).resolve().parent / ".env")
+try:
+    __compiled__  # noqa: F821
+    _base = Path(sys.executable).parent
+except NameError:
+    _base = Path(__file__).resolve().parent
+load_dotenv(_base / ".env")
 
-from config import HOST, PORT, DB_PATH, BACKUP_DIR, TD_USERS
+from config import HOST, PORT, DB_PATH, BACKUP_DIR, TD_USERS, KITE_BOT_TOKEN, ARGUS_URL
 
 logging.basicConfig(
     level=logging.INFO,
@@ -104,11 +110,14 @@ def main() -> None:
     log.info("Backups:   %s", BACKUP_DIR)
     log.info("Local:     http://localhost:%s", PORT)
     log.info("Network:   http://%s:%s  (share this with the team)", ip, PORT)
+    log.info("KITE Bot:  %s", "ENABLED" if KITE_BOT_TOKEN else "DISABLED (KITE_BOT_TOKEN not set in .env)")
+    log.info("Argus URL: %s", ARGUS_URL if ARGUS_URL else "not set (ticket links in DMs will be omitted)")
     log.info("=" * 50)
 
     import uvicorn
+    from argus.api import app  # direct import — required for Nuitka compiled builds
     uvicorn.run(
-        "argus.api:app",
+        app,
         host=HOST,
         port=PORT,
         reload=False,

@@ -1,6 +1,7 @@
 """FastAPI application: middleware, routers, and static file serving."""
 
 import subprocess
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -14,7 +15,13 @@ from argus.api.limiter import limiter
 from argus.api import auth, users, tickets, admin, attachments
 from argus.api import config as studio_config
 
-STATIC_DIR = Path(__file__).parent.parent.parent / "static"
+# Nuitka compiled: static/ sits next to the exe.
+# Development: static/ is at the project root.
+try:
+    __compiled__  # noqa: F821
+    STATIC_DIR = Path(sys.executable).parent / "static"
+except NameError:
+    STATIC_DIR = Path(__file__).parent.parent.parent / "static"
 
 
 def _build_version() -> str:

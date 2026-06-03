@@ -15,25 +15,47 @@ router = APIRouter()
 
 class LoginRequest(BaseModel):
     username: str = Field(..., max_length=64, pattern=r"^[a-zA-Z0-9._\-]+$")
-    display_name: str = Field("", max_length=128)
-    department: str = Field("", max_length=64)
     password: str = Field("", max_length=128)
 
 
 @router.post("/api/auth/login")
 @limiter.limit("60/minute")
 def login(request: Request, data: LoginRequest):
-    """Auto-register or update last_seen. Verifies password for TD users."""
+    """
+    Login gate:
+    - Existing Argus users are always admitted (last_seen updated).
+    - New users must be present in ZFX Directory; self-registration is blocked.
+    - TD users always require a password regardless of the above.
+    """
     if db.has_password(data.username):
         if not data.password:
             raise HTTPException(status_code=401, detail="Password required")
         if not db.verify_password(data.username, data.password):
             raise HTTPException(status_code=401, detail="Invalid password")
-    return db.register_user(
-        username=data.username,
-        display_name=data.display_name,
-        department=data.department,
-    )
+
+    # Already registered — just update last_seen and return
+    if db.get_user(data.username):
+        return db.register_user(data.username)
+
+    # New user — must exist in ZFX Directory
+    try:
+        url = f"{ZFXDIRECTORY_URL}/api/employees/{data.username}"
+        with urllib.request.urlopen(url, timeout=3) as resp:
+            employee = _json.loads(resp.read())
+        return db.register_user(
+            username=data.username,
+            display_name=employee["display_name"],
+            department=employee.get("department", ""),
+        )
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise HTTPException(
+                status_code=403,
+                detail="Not registered in ZFX Directory — contact your supervisor",
+            )
+        raise HTTPException(status_code=503, detail="ZFX Directory is unreachable — contact IT")
+    except Exception:
+        raise HTTPException(status_code=503, detail="ZFX Directory is unreachable — contact IT")
 
 
 @router.get("/api/auth/preflight/{username}")

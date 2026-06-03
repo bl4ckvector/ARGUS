@@ -84,5 +84,7 @@ def test_username_with_spaces_rejected(client):
 
 
 def test_username_valid_chars_accepted(client):
+    import argus.db as db
+    db.register_user("valid.user_name-123", "Valid User", "Pipeline")
     r = client.post("/api/auth/login", json={"username": "valid.user_name-123"})
     assert r.status_code == 200
