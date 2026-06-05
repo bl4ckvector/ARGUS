@@ -113,7 +113,7 @@ function ProfileTab({ user, onUpdate }) {
 // ARTIST PORTAL
 // ═══════════════════════════════════════════════════════════════════════
 function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpdate }) {
-  const [tab, setTab] = useState("submit");
+  const [tab, setTab] = useState(() => window.location.hash.slice(1).startsWith("VFX-") ? "all-tickets" : "submit");
   const [showDetail, setShowDetail] = useState(() => { const h = window.location.hash.slice(1); return h.startsWith("VFX-") ? h : null; });
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -126,7 +126,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
   const closeTicket = ()   => { history.pushState(null, "", window.location.pathname); setShowDetail(null); };
 
   useEffect(() => {
-    const onHash = () => { const id = window.location.hash.slice(1); setShowDetail(id.startsWith("VFX-") ? id : null); };
+    const onHash = () => { const id = window.location.hash.slice(1); if (id.startsWith("VFX-")) { setShowDetail(id); setTab(t => (t === "submit" || t === "profile") ? "all-tickets" : t); } else setShowDetail(null); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
