@@ -128,7 +128,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
   }, [showDetail]);
 
   const myTickets = useMemo(() => tickets.filter(t => t.reporter === currentUser).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser]);
-  const assignedTickets = useMemo(() => tickets.filter(t => t.assignee === currentUser).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser]);
+  const assignedTickets = useMemo(() => tickets.filter(t => t.assignee === (user?.display_name || currentUser)).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser, user]);
   const detailTicket = detailFull || (showDetail ? tickets.find(t => t.id === showDetail) : null);
 
   const [allFilter, setAllFilter] = useState({ dept: "All", priority: "All", dcc: "All", user: "" });

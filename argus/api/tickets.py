@@ -132,7 +132,7 @@ def update_ticket(
 
     if caller["role"] != "td":
         is_reporter = existing["reporter"] == caller["username"]
-        is_assignee = existing.get("assignee") == caller["username"]
+        is_assignee = existing.get("assignee") == caller.get("display_name")
         if not is_reporter and not is_assignee:
             raise HTTPException(status_code=403, detail="You can only edit tickets you reported or are assigned to")
         if is_assignee and not is_reporter:
