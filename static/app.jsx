@@ -315,7 +315,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
       {tab === "profile" && <ProfileTab user={user} onUpdate={onUserUpdate} />}
 
       {/* Ticket detail */}
-      {(tab === "my-tickets" || tab === "all-tickets" || tab === "assigned") && detailTicket && (
+      {(tab === "my-tickets" || tab === "all-tickets" || tab === "assigned") && showDetail && detailTicket && (
         <div>
           <button style={{ ...btnS, marginBottom: 24, fontSize: 11 }} onClick={() => closeTicket()}>&larr; BACK</button>
           <div style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 16, marginBottom: 20 }}>
@@ -959,7 +959,7 @@ function App() {
   const [user, setUser]       = useState(stored);
   const [tickets, setTickets] = useState([]);
   const [config, setConfig]   = useState({ team: ["Unassigned"], departments: [], dccTools: [], users: [] });
-  const [role, setRole]       = useState(stored?.role || "artist");
+  const [role, setRole]       = useState(localStorage.getItem("argus_view") || stored?.role || "artist");
   const [loading, setLoading] = useState(!!stored);
 
   const currentUser = user?.username || "";
@@ -977,7 +977,7 @@ function App() {
     if (user) {
       setApiUser(user.username);
       api.post("/api/auth/login", { username: user.username, display_name: user.display_name, department: user.department || "" })
-        .then(u => { setUser(u); setRole(u.role); setApiUser(u.username); localStorage.setItem("argus_user", JSON.stringify(u)); })
+        .then(u => { setUser(u); setApiUser(u.username); localStorage.setItem("argus_user", JSON.stringify(u)); if (u.role === "artist") { setRole("artist"); localStorage.setItem("argus_view", "artist"); } })
         .catch(() => {});
       loadData();
     }
@@ -989,8 +989,8 @@ function App() {
     return () => clearInterval(iv);
   }, [user]);
 
-  const handleLogin      = (u) => { setApiUser(u.username); setUser(u); setRole(u.role); setLoading(true); loadData(); };
-  const handleLogout     = ()  => { localStorage.removeItem("argus_user"); setUser(null); setTickets([]); };
+  const handleLogin      = (u) => { setApiUser(u.username); setUser(u); setRole(u.role); localStorage.setItem("argus_view", u.role); setLoading(true); loadData(); };
+  const handleLogout     = ()  => { localStorage.removeItem("argus_user"); localStorage.removeItem("argus_view"); setUser(null); setTickets([]); };
   const handleUserUpdate = (u) => { setUser(u); setRole(u.role); localStorage.setItem("argus_user", JSON.stringify(u)); };
 
   if (!user) return <LoginScreen onLogin={handleLogin} />;
@@ -1009,7 +1009,7 @@ function App() {
           {user.role === "td" && (
             <div style={{ display: "flex", border: `1px solid ${C.border}` }}>
               {[["artist", "ART"], ["td", "TD"]].map(([k, l]) => (
-                <button key={k} onClick={() => setRole(k)} style={{ padding: "4px 14px", border: "none", cursor: "pointer", fontSize: 10, fontWeight: 700, ...mono, letterSpacing: "0.1em", background: role === k ? C.white : "transparent", color: role === k ? C.black : C.textDim }}>{l}</button>
+                <button key={k} onClick={() => { setRole(k); localStorage.setItem("argus_view", k); }} style={{ padding: "4px 14px", border: "none", cursor: "pointer", fontSize: 10, fontWeight: 700, ...mono, letterSpacing: "0.1em", background: role === k ? C.white : "transparent", color: role === k ? C.black : C.textDim }}>{l}</button>
               ))}
             </div>
           )}
