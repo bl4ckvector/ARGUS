@@ -113,32 +113,15 @@ function ProfileTab({ user, onUpdate }) {
 // ARTIST PORTAL
 // ═══════════════════════════════════════════════════════════════════════
 function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpdate }) {
-  const [tab, setTab] = useState(() => window.location.hash.slice(1).startsWith("VFX-") ? "all-tickets" : "submit");
-  const [showDetail, setShowDetail] = useState(() => { const h = window.location.hash.slice(1); return h.startsWith("VFX-") ? h : null; });
+  const [tab, setTab] = useState("submit");
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [detailFull, setDetailFull] = useState(null);
   const empty = { title: "", type: "Bug", priority: "Medium", department: "Pipeline", description: "", shot: "", dcc: "N/A", stepsToReproduce: "" };
   const [form, setForm] = useState(empty);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const openTicket  = (id) => { window.location.hash = id; setShowDetail(id); };
-  const closeTicket = ()   => { history.pushState(null, "", window.location.pathname); setShowDetail(null); };
-
-  useEffect(() => {
-    const onHash = () => { const id = window.location.hash.slice(1); if (id.startsWith("VFX-")) { setShowDetail(id); setTab(t => (t === "submit" || t === "profile") ? "all-tickets" : t); } else setShowDetail(null); };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
-
-  useEffect(() => {
-    if (!showDetail) { setDetailFull(null); return; }
-    api.get(`/api/tickets/${showDetail}`).then(setDetailFull).catch(() => {});
-  }, [showDetail]);
-
   const myTickets = useMemo(() => tickets.filter(t => t.reporter === currentUser).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser]);
   const assignedTickets = useMemo(() => tickets.filter(t => t.assignee === (user?.display_name || currentUser)).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser, user]);
-  const detailTicket = detailFull || (showDetail ? tickets.find(t => t.id === showDetail) : null);
 
   const [allFilter, setAllFilter] = useState({ dept: "All", priority: "All", dcc: "All", user: "" });
   const setAF = (k, v) => setAllFilter(f => ({ ...f, [k]: v }));
@@ -160,26 +143,12 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
     setSaving(false);
   };
 
-  const handleComment = async (ticketId, text) => {
-    await api.post(`/api/tickets/${ticketId}/comments`, { text });
-    api.get(`/api/tickets/${ticketId}`).then(setDetailFull).catch(() => {});
-    onRefresh();
-  };
-
-  const handleStatusChange = async (ticketId, status) => {
-    try {
-      await api.patch(`/api/tickets/${ticketId}`, { status });
-      onRefresh();
-      api.get(`/api/tickets/${ticketId}`).then(setDetailFull).catch(() => {});
-    } catch (e) { alert("Failed: " + e.message); }
-  };
-
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 20px" }}>
       {/* Tabs */}
       <div style={{ display: "flex", gap: 0, marginBottom: 32, borderBottom: `1px solid ${C.border}` }}>
         {[["submit", "REPORT ISSUE"], ["my-tickets", `MY TICKETS [${myTickets.length}]`], ["assigned", `ASSIGNED [${assignedTickets.length}]`], ["all-tickets", `ALL TICKETS [${tickets.length}]`], ["profile", "PROFILE"]].map(([k, l]) => (
-          <button key={k} onClick={() => { setTab(k); closeTicket(); }} style={{ padding: "12px 20px", border: "none", borderBottom: tab === k ? "2px solid #fff" : "2px solid transparent", cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", ...mono, background: "transparent", color: tab === k ? C.white : C.textMuted, transition: "all .1s" }}>{l}</button>
+          <button key={k} onClick={() => setTab(k)} style={{ padding: "12px 20px", border: "none", borderBottom: tab === k ? "2px solid #fff" : "2px solid transparent", cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", ...mono, background: "transparent", color: tab === k ? C.white : C.textMuted, transition: "all .1s" }}>{l}</button>
         ))}
       </div>
 
@@ -217,7 +186,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
           ) : (
             <div>
               {myTickets.map((t) => (
-                <div key={t.id} onClick={() => openTicket(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
+                <div key={t.id} onClick={() => { window.location.hash = t.id; }} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
                       <span style={{ fontSize: 11, color: C.textMuted, ...mono }}>{t.id}</span>
@@ -246,7 +215,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
           ) : (
             <div>
               {assignedTickets.map((t) => (
-                <div key={t.id} onClick={() => openTicket(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
+                <div key={t.id} onClick={() => { window.location.hash = t.id; }} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
                       <span style={{ fontSize: 11, color: C.textMuted, ...mono }}>{t.id}</span>
@@ -290,7 +259,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
           {allTickets.length === 0 ? (
             <div style={{ textAlign: "center", padding: 60, color: C.textDim, ...mono, fontSize: 13 }}>NO TICKETS</div>
           ) : allTickets.map(t => (
-            <div key={t.id} onClick={() => openTicket(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
+            <div key={t.id} onClick={() => { window.location.hash = t.id; }} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
                   <span style={{ fontSize: 11, color: C.textMuted, ...mono }}>{t.id}</span>
@@ -313,44 +282,6 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
 
       {/* Profile */}
       {tab === "profile" && <ProfileTab user={user} onUpdate={onUserUpdate} />}
-
-      {/* Ticket detail */}
-      {(tab === "my-tickets" || tab === "all-tickets" || tab === "assigned") && showDetail && detailTicket && (
-        <div>
-          <button style={{ ...btnS, marginBottom: 24, fontSize: 11 }} onClick={() => closeTicket()}>&larr; BACK</button>
-          <div style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 16, marginBottom: 20 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <div><div style={{ fontSize: 12, color: C.textMuted, ...mono }}>{detailTicket.id}</div><div style={{ fontSize: 22, fontWeight: 800, color: C.white, marginTop: 4, lineHeight: 1.2 }}>{detailTicket.title}</div></div>
-              <StatusTag status={detailTicket.status} />
-            </div>
-          </div>
-          {tab === "assigned" && (
-            <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 20, flexWrap: "wrap" }}>
-              <span style={{ ...labelS, lineHeight: "28px", marginBottom: 0, marginRight: 4 }}>UPDATE STATUS:</span>
-              {STATUSES.filter(s => s !== detailTicket.status).map(s => (
-                <button key={s} style={{ ...btnS, fontSize: 10, padding: "4px 10px" }} onClick={() => handleStatusChange(detailTicket.id, s)}><StatusDot status={s} />{s.toUpperCase()}</button>
-              ))}
-            </div>
-          )}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 20, marginBottom: 24 }}>
-            {[["PRIORITY", <PriorityTag priority={detailTicket.priority} />], ["TYPE", <TypeTag type={detailTicket.type} />], ["DEPT", detailTicket.department], ["DCC", detailTicket.dcc || "—"], ["SHOT", detailTicket.shot || "—"], ["ASSIGNED", detailTicket.assignee !== "Unassigned" ? <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Avatar name={detailTicket.assignee} />{detailTicket.assignee}</span> : <span style={{ color: C.textDim }}>—</span>], ["SUBMITTED", detailTicket.created], ["DUE", detailTicket.due || "—"]].map(([l, v], i) => (
-              <div key={i}><div style={{ ...labelS, marginBottom: 4 }}>{l}</div><div style={{ fontSize: 13, color: C.text }}>{v}</div></div>
-            ))}
-          </div>
-          {detailTicket.description && <><div style={labelS}>DESCRIPTION</div><div style={{ fontSize: 13, color: C.text, lineHeight: 1.7, whiteSpace: "pre-wrap", padding: "12px", border: `1px solid ${C.border}`, background: C.bg, marginBottom: 20, ...mono, fontSize: 12 }}>{detailTicket.description}</div></>}
-          {detailTicket.stepsToReproduce && <><div style={labelS}>STEPS TO REPRODUCE</div><div style={{ fontSize: 12, color: C.text, lineHeight: 1.7, whiteSpace: "pre-wrap", padding: "12px", border: `1px solid ${C.border}`, background: C.bg, marginBottom: 20, ...mono }}>{detailTicket.stepsToReproduce}</div></>}
-          <Divider />
-          <div style={labelS}>COMMENTS [{detailTicket.comments ? detailTicket.comments.length : 0}]</div>
-          {(detailTicket.comments || []).map((c, i) => (
-            <div key={i} style={{ borderLeft: `2px solid ${C.border}`, paddingLeft: 12, marginBottom: 12, marginTop: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}><span style={{ fontSize: 12, fontWeight: 700, color: C.text, ...mono }}>{c.author}</span><span style={{ fontSize: 10, color: C.textDim, ...mono }}>{c.date}</span></div>
-              <div style={{ fontSize: 13, color: C.text }}>{c.text}</div>
-            </div>
-          ))}
-          <CommentBox ticketId={detailTicket.id} onSubmit={handleComment} />
-          <AttachmentSection ticketId={detailTicket.id} />
-        </div>
-      )}
     </div>
   );
 }
@@ -433,18 +364,133 @@ function CommentBox({ ticketId, onSubmit }) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+// TICKET PAGE
+// ═══════════════════════════════════════════════════════════════════════
+function TicketPage({ ticketId, user, config, onBack, onRefresh }) {
+  const [ticket, setTicket] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const reload = () => api.get(`/api/tickets/${ticketId}`).then(setTicket).catch(() => {});
+  useEffect(() => { reload(); }, [ticketId]);
+
+  const handleComment   = async (id, text) => { await api.post(`/api/tickets/${id}/comments`, { text }); reload(); onRefresh(); };
+  const handleStatusChange = async (s) => { await api.patch(`/api/tickets/${ticketId}`, { status: s }); setTicket(t => t ? { ...t, status: s } : t); onRefresh(); };
+  const handleDelete    = async () => {
+    if (!confirm("Delete this ticket?")) return;
+    try { await api.del(`/api/tickets/${ticketId}`); onRefresh(); onBack(); } catch (e) { alert("Delete failed: " + e.message); }
+  };
+  const handleSave = async () => {
+    if (!form.title.trim() || saving) return;
+    setSaving(true);
+    try { const updated = await api.patch(`/api/tickets/${ticketId}`, form); setTicket(updated); setEditing(false); onRefresh(); }
+    catch (e) { alert("Save failed: " + e.message); }
+    setSaving(false);
+  };
+
+  if (!ticket) return (
+    <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 20px" }}>
+      <button style={btnS} onClick={onBack}>&larr; BACK</button>
+      <div style={{ marginTop: 40, color: C.textDim, ...mono, fontSize: 12 }}>LOADING...</div>
+    </div>
+  );
+
+  const isTD = user.role === "td";
+  const isAssignee = ticket.assignee === user.display_name;
+  const team = config.team || ["Unassigned"];
+  const departments = config.departments || [];
+
+  if (editing && form) return (
+    <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 20px" }}>
+      <button style={{ ...btnS, marginBottom: 32 }} onClick={() => setEditing(false)}>&larr; CANCEL</button>
+      <div style={{ fontSize: 13, fontWeight: 700, ...mono, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>EDIT {ticket.id}</div>
+      <div style={{ marginBottom: 16 }}><label style={labelS}>Title</label><input style={inputS} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+        <div><label style={labelS}>Type</label><select style={selectS} value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
+        <div><label style={labelS}>Priority</label><select style={selectS} value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>{PRIORITIES.map(p => <option key={p}>{p}</option>)}</select></div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+        <div><label style={labelS}>Department</label><select style={selectS} value={form.department} onChange={e => setForm(f => ({ ...f, department: e.target.value }))}>{departments.map(d => <option key={d}>{d}</option>)}</select></div>
+        <div><label style={labelS}>Status</label><select style={selectS} value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+        <div><label style={labelS}>Assignee</label><select style={selectS} value={form.assignee} onChange={e => setForm(f => ({ ...f, assignee: e.target.value }))}>{team.map(t => <option key={t}>{t}</option>)}</select></div>
+        <div><label style={labelS}>Due</label><input style={inputS} type="date" value={form.due || ""} onChange={e => setForm(f => ({ ...f, due: e.target.value }))} /></div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+        <div><label style={labelS}>Shot / Asset</label><input style={inputS} value={form.shot || ""} onChange={e => setForm(f => ({ ...f, shot: e.target.value }))} /></div>
+        <div><label style={labelS}>DCC</label><select style={selectS} value={form.dcc || "N/A"} onChange={e => setForm(f => ({ ...f, dcc: e.target.value }))}>{(config.dccTools || []).map(d => <option key={d}>{d}</option>)}</select></div>
+      </div>
+      <div style={{ marginBottom: 16 }}><label style={labelS}>Description</label><textarea style={textareaS} value={form.description || ""} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+      <div style={{ marginBottom: 24 }}><label style={labelS}>Steps to reproduce</label><textarea style={{ ...textareaS, minHeight: 50 }} value={form.stepsToReproduce || ""} onChange={e => setForm(f => ({ ...f, stepsToReproduce: e.target.value }))} /></div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button style={btnS} onClick={() => setEditing(false)}>CANCEL</button>
+        <button style={btnWhite} onClick={handleSave} disabled={saving}>{saving ? "SAVING..." : "SAVE CHANGES"}</button>
+        <span style={{ flex: 1 }} />
+        <button style={btnDanger} onClick={handleDelete}>DELETE TICKET</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 20px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
+        <button style={btnS} onClick={onBack}>&larr; BACK</button>
+        {isTD && <div style={{ display: "flex", gap: 8 }}>
+          <button style={btnS} onClick={() => { setForm({ ...ticket }); setEditing(true); }}>EDIT</button>
+          <button style={btnDanger} onClick={handleDelete}>DELETE</button>
+        </div>}
+      </div>
+
+      <div style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 20, marginBottom: 24 }}>
+        <div style={{ fontSize: 11, color: C.textMuted, ...mono, marginBottom: 8 }}>{ticket.id}</div>
+        <div style={{ fontSize: 26, fontWeight: 800, color: C.white, lineHeight: 1.2, marginBottom: 12 }}>{ticket.title}</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><StatusTag status={ticket.status} /><PriorityTag priority={ticket.priority} /><TypeTag type={ticket.type} /></div>
+      </div>
+
+      {(isTD || isAssignee) && (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 24, flexWrap: "wrap" }}>
+          <span style={{ ...labelS, lineHeight: "28px", marginBottom: 0, marginRight: 4 }}>MOVE TO:</span>
+          {STATUSES.filter(s => s !== ticket.status).map(s => (
+            <button key={s} style={{ ...btnS, fontSize: 10, padding: "4px 10px" }} onClick={() => handleStatusChange(s)}><StatusDot status={s} />{s.toUpperCase()}</button>
+          ))}
+        </div>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 20, marginBottom: 28 }}>
+        {[["REPORTER", ticket.reporter || "—"], ["ASSIGNEE", ticket.assignee !== "Unassigned" ? <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Avatar name={ticket.assignee} />{ticket.assignee}</span> : "—"], ["DEPARTMENT", ticket.department], ["DCC", ticket.dcc || "—"], ["SHOT / ASSET", ticket.shot || "—"], ["DUE", ticket.due || "—"]].map(([l, v], i) => (
+          <div key={i}><div style={{ ...labelS, marginBottom: 4 }}>{l}</div><div style={{ fontSize: 13, color: C.text }}>{v}</div></div>
+        ))}
+      </div>
+
+      {ticket.description && <><div style={labelS}>DESCRIPTION</div><div style={{ fontSize: 12, color: C.text, lineHeight: 1.7, whiteSpace: "pre-wrap", padding: "12px", border: `1px solid ${C.border}`, background: C.bg, marginBottom: 20, ...mono }}>{ticket.description}</div></>}
+      {ticket.stepsToReproduce && <><div style={labelS}>STEPS TO REPRODUCE</div><div style={{ fontSize: 12, color: C.text, lineHeight: 1.7, whiteSpace: "pre-wrap", padding: "12px", border: `1px solid ${C.border}`, background: C.bg, marginBottom: 20, ...mono }}>{ticket.stepsToReproduce}</div></>}
+
+      <Divider />
+      <div style={labelS}>COMMENTS [{(ticket.comments || []).length}]</div>
+      {(ticket.comments || []).map((c, i) => (
+        <div key={i} style={{ borderLeft: `2px solid ${C.border}`, paddingLeft: 12, marginBottom: 12, marginTop: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}><span style={{ fontSize: 12, fontWeight: 700, color: C.text, ...mono }}>{c.author}</span><span style={{ fontSize: 10, color: C.textDim, ...mono }}>{c.date}</span></div>
+          <div style={{ fontSize: 13, color: C.text }}>{c.text}</div>
+        </div>
+      ))}
+      <CommentBox ticketId={ticket.id} onSubmit={handleComment} />
+      <AttachmentSection ticketId={ticket.id} />
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 // TD DASHBOARD
 // ═══════════════════════════════════════════════════════════════════════
 function TDDashboard({ tickets, config, currentUser, onRefresh }) {
   const [view, setView] = useState("kanban");
   const [modal, setModal] = useState(null);
-  const [detail, setDetail] = useState(() => { const h = window.location.hash.slice(1); return h.startsWith("VFX-") ? { id: h } : null; });
-  const [editTarget, setEditTarget] = useState(null);
   const [search, setSearch] = useState("");
   const [filterDept, setFilterDept] = useState("All");
   const [filterPriority, setFilterPriority] = useState("All");
   const [filterType, setFilterType] = useState("All");
-  const [detailFull, setDetailFull] = useState(null);
   const [teamEditUser, setTeamEditUser]           = useState(null);
   const [teamEditDiscordId, setTeamEditDiscordId] = useState("");
   const [teamEditMsg, setTeamEditMsg]             = useState(null);
@@ -452,20 +498,6 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
 
   const team        = config.team        || ["Unassigned"];
   const departments = config.departments || [];
-
-  const openTicketTD  = (t) => { window.location.hash = t.id; setDetail(t); };
-  const closeTicketTD = ()  => { history.pushState(null, "", window.location.pathname); setDetail(null); };
-
-  useEffect(() => {
-    const onHash = () => { const id = window.location.hash.slice(1); if (id.startsWith("VFX-")) { const t = tickets.find(x => x.id === id); setDetail(t || { id }); } else setDetail(null); };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, [tickets]);
-
-  useEffect(() => {
-    if (!detail) { setDetailFull(null); return; }
-    api.get(`/api/tickets/${detail.id}`).then(setDetailFull).catch(() => {});
-  }, [detail?.id]);
 
   const filtered = useMemo(() => {
     return tickets.filter(t => {
@@ -487,17 +519,9 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
 
   const saveTicket = async (data) => {
     try {
-      if (editTarget) await api.patch(`/api/tickets/${editTarget.id}`, data);
-      else await api.post("/api/tickets", data);
-      setModal(null); setEditTarget(null); closeTicketTD(); onRefresh();
+      await api.post("/api/tickets", data);
+      setModal(null); onRefresh();
     } catch (e) { alert("Error: " + e.message); }
-  };
-  const changeStatus  = async (id, status) => { await api.patch(`/api/tickets/${id}`, { status }); onRefresh(); setDetail(d => d && d.id === id ? { ...d, status } : d); };
-  const handleDelete  = async (id) => { if (!confirm("Delete?")) return; await api.del(`/api/tickets/${id}`); closeTicketTD(); onRefresh(); };
-  const handleComment = async (tid, text) => {
-    await api.post(`/api/tickets/${tid}/comments`, { text });
-    api.get(`/api/tickets/${tid}`).then(setDetailFull).catch(() => {});
-    onRefresh();
   };
   const handleExport  = async () => { const d = await api.get("/api/export"); const b = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = "argus-export.json"; a.click(); URL.revokeObjectURL(u); };
   const handleSyncDir = async () => {
@@ -510,7 +534,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
 
   // ── Card ──
   const Card = ({ ticket: t }) => (
-    <div onClick={() => openTicketTD(t)} style={{ borderBottom: `1px solid ${C.border}`, padding: "10px 12px", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+    <div onClick={() => { window.location.hash = t.id; }} style={{ borderBottom: `1px solid ${C.border}`, padding: "10px 12px", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
       <div style={{ fontSize: 10, color: C.textDim, ...mono, marginBottom: 3 }}>{t.id}</div>
       <div style={{ fontSize: 13, fontWeight: 600, color: C.white, marginBottom: 6, lineHeight: 1.3 }}>{t.title}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
@@ -521,15 +545,14 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
     </div>
   );
 
-  // ── Edit Modal ──
+  // ── New Ticket Modal ──
   const EditModal = () => {
-    const isNew = !editTarget;
-    const [f, sF] = useState(editTarget || { title: "", type: "Bug", priority: "Medium", department: "Pipeline", status: "Backlog", assignee: "Unassigned", description: "", shot: "", dcc: "N/A", stepsToReproduce: "", due: "" });
+    const [f, sF] = useState({ title: "", type: "Bug", priority: "Medium", department: "Pipeline", status: "Backlog", assignee: "Unassigned", description: "", shot: "", dcc: "N/A", stepsToReproduce: "", due: "" });
     const s = (k, v) => sF(x => ({ ...x, [k]: v }));
     return (
-      <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }} onClick={() => { setModal(null); setEditTarget(null); }}>
+      <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }} onClick={() => setModal(null)}>
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, width: "90%", maxWidth: 580, maxHeight: "90vh", overflow: "auto", padding: 28 }} onClick={e => e.stopPropagation()}>
-          <div style={{ fontSize: 14, fontWeight: 700, ...mono, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>{isNew ? "NEW TICKET" : "EDIT TICKET"}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, ...mono, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>NEW TICKET</div>
           <div style={{ marginBottom: 16 }}><label style={labelS}>Title</label><input style={inputS} value={f.title} onChange={e => s("title", e.target.value)} /></div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
             <div><label style={labelS}>Type</label><select style={selectS} value={f.type} onChange={e => s("type", e.target.value)}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
@@ -550,51 +573,9 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
           <div style={{ marginBottom: 16 }}><label style={labelS}>Description</label><textarea style={textareaS} value={f.description} onChange={e => s("description", e.target.value)} /></div>
           <div style={{ marginBottom: 24 }}><label style={labelS}>Steps to reproduce</label><textarea style={{ ...textareaS, minHeight: 50 }} value={f.stepsToReproduce} onChange={e => s("stepsToReproduce", e.target.value)} /></div>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-            <button style={btnS} onClick={() => { setModal(null); setEditTarget(null); }}>CANCEL</button>
-            <button style={btnWhite} onClick={() => { if (!f.title.trim()) return; saveTicket(f); }}>{isNew ? "CREATE" : "SAVE"}</button>
+            <button style={btnS} onClick={() => setModal(null)}>CANCEL</button>
+            <button style={btnWhite} onClick={() => { if (!f.title.trim()) return; saveTicket(f); }}>CREATE</button>
           </div>
-        </div>
-      </div>
-    );
-  };
-
-  // ── Detail Modal ──
-  const DetailView = () => {
-    const t = detailFull || tickets.find(x => x.id === detail.id) || detail;
-    return (
-      <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }} onClick={() => closeTicketTD()}>
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, width: "90%", maxWidth: 680, maxHeight: "90vh", overflow: "auto", padding: 28 }} onClick={e => e.stopPropagation()}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
-            <div><div style={{ fontSize: 11, ...mono, color: C.textMuted }}>{t.id}</div><div style={{ fontSize: 22, fontWeight: 800, color: C.white, marginTop: 2, lineHeight: 1.2 }}>{t.title}</div>{t.reporter && <div style={{ fontSize: 11, ...mono, color: C.textDim, marginTop: 6 }}>REPORTED BY {t.reporter.toUpperCase()}</div>}</div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <button style={btnS} onClick={() => { setEditTarget(t); setModal("edit"); closeTicketTD(); }}>EDIT</button>
-              <button style={btnDanger} onClick={() => handleDelete(t.id)}>DEL</button>
-              <button style={btnS} onClick={() => closeTicketTD()}>CLOSE</button>
-            </div>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 24 }}>
-            {[["STATUS", <StatusTag status={t.status} />], ["PRIORITY", <PriorityTag priority={t.priority} />], ["TYPE", <TypeTag type={t.type} />], ["DEPT", t.department], ["REPORTER", t.reporter || "—"], ["ASSIGNEE", t.assignee], ["DCC", t.dcc || "—"], ["SHOT", t.shot || "—"], ["DUE", t.due || "—"]].map(([l, v], i) => (
-              <div key={i}><div style={{ ...labelS, marginBottom: 3 }}>{l}</div><div style={{ fontSize: 13, color: C.text }}>{v}</div></div>
-            ))}
-          </div>
-          <div style={{ display: "flex", gap: 6, marginBottom: 24 }}>
-            <span style={{ ...labelS, lineHeight: "28px", marginBottom: 0, marginRight: 4 }}>MOVE:</span>
-            {STATUSES.filter(s => s !== t.status).map(s => (
-              <button key={s} style={{ ...btnS, fontSize: 10, padding: "4px 10px" }} onClick={() => changeStatus(t.id, s)}><StatusDot status={s} />{s.toUpperCase()}</button>
-            ))}
-          </div>
-          {t.description && <><div style={labelS}>DESCRIPTION</div><div style={{ fontSize: 12, color: C.text, whiteSpace: "pre-wrap", padding: 12, border: `1px solid ${C.border}`, background: C.bg, marginBottom: 16, ...mono, lineHeight: 1.7 }}>{t.description}</div></>}
-          {t.stepsToReproduce && <><div style={labelS}>REPRO STEPS</div><div style={{ fontSize: 12, color: C.text, whiteSpace: "pre-wrap", padding: 12, border: `1px solid ${C.border}`, background: C.bg, marginBottom: 16, ...mono, lineHeight: 1.7 }}>{t.stepsToReproduce}</div></>}
-          <Divider />
-          <div style={labelS}>COMMENTS [{(t.comments || []).length}]</div>
-          {(t.comments || []).map((c, i) => (
-            <div key={i} style={{ borderLeft: `2px solid ${C.border}`, paddingLeft: 12, marginBottom: 10, marginTop: 8 }}>
-              <div style={{ display: "flex", gap: 8, marginBottom: 2 }}><span style={{ fontSize: 11, fontWeight: 700, ...mono, color: C.text }}>{c.author}</span><span style={{ fontSize: 10, color: C.textDim, ...mono }}>{c.date}</span></div>
-              <div style={{ fontSize: 13, color: C.text }}>{c.text}</div>
-            </div>
-          ))}
-          <CommentBox ticketId={t.id} onSubmit={handleComment} />
-          <AttachmentSection ticketId={t.id} />
         </div>
       </div>
     );
@@ -641,7 +622,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
           <div style={{ display: "flex", gap: 8 }}>
             <button style={btnS} onClick={handleSyncDir}>SYNC DIR</button>
             <button style={btnS} onClick={handleExport}>EXPORT</button>
-            <button style={btnWhite} onClick={() => { setEditTarget(null); setModal("create"); }}>+ NEW</button>
+            <button style={btnWhite} onClick={() => setModal("create")}>+ NEW</button>
           </div>
         </div>
 
@@ -677,7 +658,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
               </tr></thead>
               <tbody>
                 {filtered.map(t => (
-                  <tr key={t.id} style={{ cursor: "pointer" }} onClick={() => openTicketTD(t)} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = ""}>
+                  <tr key={t.id} style={{ cursor: "pointer" }} onClick={() => { window.location.hash = t.id; }} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = ""}>
                     <td style={{ padding: "8px 10px", fontSize: 11, ...mono, color: C.textMuted, borderBottom: `1px solid ${C.border}` }}>{t.id}</td>
                     <td style={{ padding: "8px 10px", fontSize: 13, fontWeight: 600, color: C.white, borderBottom: `1px solid ${C.border}`, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</td>
                     <td style={{ padding: "8px 10px", fontSize: 11, ...mono, color: C.textDim, borderBottom: `1px solid ${C.border}` }}>{t.reporter || "—"}</td>
@@ -757,8 +738,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
           </div>
         )}
       </div>
-      {(modal === "create" || modal === "edit") && <EditModal />}
-      {detail && !modal && DetailView()}
+      {modal === "create" && <EditModal />}
       {teamEditUser && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }} onClick={() => setTeamEditUser(null)}>
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, padding: 28, width: 440 }} onClick={e => e.stopPropagation()}>
@@ -959,10 +939,19 @@ function App() {
   const [user, setUser]       = useState(stored);
   const [tickets, setTickets] = useState([]);
   const [config, setConfig]   = useState({ team: ["Unassigned"], departments: [], dccTools: [], users: [] });
-  const [role, setRole]       = useState(localStorage.getItem("argus_view") || stored?.role || "artist");
-  const [loading, setLoading] = useState(!!stored);
+  const [role, setRole]         = useState(localStorage.getItem("argus_view") || stored?.role || "artist");
+  const [loading, setLoading]   = useState(!!stored);
+  const [openTicketId, setOpenTicketId] = useState(() => { const h = window.location.hash.slice(1); return h.startsWith("VFX-") ? h : null; });
 
   const currentUser = user?.username || "";
+
+  const closeTicket = () => { history.pushState(null, "", window.location.pathname); setOpenTicketId(null); };
+
+  useEffect(() => {
+    const onHash = () => { const h = window.location.hash.slice(1); setOpenTicketId(h.startsWith("VFX-") ? h : null); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   const loadData = async () => {
     try {
@@ -1020,10 +1009,13 @@ function App() {
           </div>
         </div>
       </div>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-        {role === "artist" || user.role === "artist"
-          ? <ArtistPortal tickets={tickets} currentUser={currentUser} config={config} onRefresh={loadData} user={user} onUserUpdate={handleUserUpdate} />
-          : <TDDashboard  tickets={tickets} config={config} currentUser={currentUser} onRefresh={loadData} />
+      <div style={{ flex: 1, overflowY: "auto" }}>
+        {openTicketId
+          ? <TicketPage ticketId={openTicketId} user={user} config={config} onBack={closeTicket} onRefresh={loadData} />
+          : (role === "artist" || user.role === "artist"
+              ? <ArtistPortal tickets={tickets} currentUser={currentUser} config={config} onRefresh={loadData} user={user} onUserUpdate={handleUserUpdate} />
+              : <TDDashboard  tickets={tickets} config={config} currentUser={currentUser} onRefresh={loadData} />
+            )
         }
       </div>
     </div>
