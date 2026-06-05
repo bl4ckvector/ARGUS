@@ -179,7 +179,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
       )}
 
       {/* My Tickets list */}
-      {tab === "my-tickets" && !showDetail && (
+      {tab === "my-tickets" && (
         <div>
           {myTickets.length === 0 ? (
             <div style={{ textAlign: "center", padding: 60, color: C.textDim, ...mono, fontSize: 13 }}>NO TICKETS YET</div>
@@ -208,7 +208,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
       )}
 
       {/* Assigned to me */}
-      {tab === "assigned" && !showDetail && (
+      {tab === "assigned" && (
         <div>
           {assignedTickets.length === 0 ? (
             <div style={{ textAlign: "center", padding: 60, color: C.textDim, ...mono, fontSize: 13 }}>NO TICKETS ASSIGNED TO YOU</div>
@@ -239,7 +239,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
       )}
 
       {/* All Tickets */}
-      {tab === "all-tickets" && !showDetail && (
+      {tab === "all-tickets" && (
         <div>
           <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
             <select style={{ ...selectS, flex: 1 }} value={allFilter.dept} onChange={e => setAF("dept", e.target.value)}>
@@ -941,14 +941,14 @@ function App() {
   const [config, setConfig]   = useState({ team: ["Unassigned"], departments: [], dccTools: [], users: [] });
   const [role, setRole]         = useState(localStorage.getItem("argus_view") || stored?.role || "artist");
   const [loading, setLoading]   = useState(!!stored);
-  const [openTicketId, setOpenTicketId] = useState(() => { const h = window.location.hash.slice(1); return h.startsWith("VFX-") ? h : null; });
+  const [openTicketId, setOpenTicketId] = useState(() => { const h = window.location.hash.slice(1); return h.startsWith("ZFX-") ? h : null; });
 
   const currentUser = user?.username || "";
 
   const closeTicket = () => { history.pushState(null, "", window.location.pathname); setOpenTicketId(null); };
 
   useEffect(() => {
-    const onHash = () => { const h = window.location.hash.slice(1); setOpenTicketId(h.startsWith("VFX-") ? h : null); };
+    const onHash = () => { const h = window.location.hash.slice(1); setOpenTicketId(h.startsWith("ZFX-") ? h : null); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
