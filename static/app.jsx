@@ -114,13 +114,22 @@ function ProfileTab({ user, onUpdate }) {
 // ═══════════════════════════════════════════════════════════════════════
 function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpdate }) {
   const [tab, setTab] = useState("submit");
-  const [showDetail, setShowDetail] = useState(null);
+  const [showDetail, setShowDetail] = useState(() => { const h = window.location.hash.slice(1); return h.startsWith("VFX-") ? h : null; });
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [detailFull, setDetailFull] = useState(null);
   const empty = { title: "", type: "Bug", priority: "Medium", department: "Pipeline", description: "", shot: "", dcc: "N/A", stepsToReproduce: "" };
   const [form, setForm] = useState(empty);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const openTicket  = (id) => { window.location.hash = id; setShowDetail(id); };
+  const closeTicket = ()   => { history.pushState(null, "", window.location.pathname); setShowDetail(null); };
+
+  useEffect(() => {
+    const onHash = () => { const id = window.location.hash.slice(1); setShowDetail(id.startsWith("VFX-") ? id : null); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     if (!showDetail) { setDetailFull(null); return; }
@@ -170,7 +179,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
       {/* Tabs */}
       <div style={{ display: "flex", gap: 0, marginBottom: 32, borderBottom: `1px solid ${C.border}` }}>
         {[["submit", "REPORT ISSUE"], ["my-tickets", `MY TICKETS [${myTickets.length}]`], ["assigned", `ASSIGNED [${assignedTickets.length}]`], ["all-tickets", `ALL TICKETS [${tickets.length}]`], ["profile", "PROFILE"]].map(([k, l]) => (
-          <button key={k} onClick={() => { setTab(k); setShowDetail(null); }} style={{ padding: "12px 20px", border: "none", borderBottom: tab === k ? "2px solid #fff" : "2px solid transparent", cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", ...mono, background: "transparent", color: tab === k ? C.white : C.textMuted, transition: "all .1s" }}>{l}</button>
+          <button key={k} onClick={() => { setTab(k); closeTicket(); }} style={{ padding: "12px 20px", border: "none", borderBottom: tab === k ? "2px solid #fff" : "2px solid transparent", cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", ...mono, background: "transparent", color: tab === k ? C.white : C.textMuted, transition: "all .1s" }}>{l}</button>
         ))}
       </div>
 
@@ -208,7 +217,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
           ) : (
             <div>
               {myTickets.map((t) => (
-                <div key={t.id} onClick={() => setShowDetail(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
+                <div key={t.id} onClick={() => openTicket(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
                       <span style={{ fontSize: 11, color: C.textMuted, ...mono }}>{t.id}</span>
@@ -237,7 +246,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
           ) : (
             <div>
               {assignedTickets.map((t) => (
-                <div key={t.id} onClick={() => setShowDetail(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
+                <div key={t.id} onClick={() => openTicket(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
                       <span style={{ fontSize: 11, color: C.textMuted, ...mono }}>{t.id}</span>
@@ -281,7 +290,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
           {allTickets.length === 0 ? (
             <div style={{ textAlign: "center", padding: 60, color: C.textDim, ...mono, fontSize: 13 }}>NO TICKETS</div>
           ) : allTickets.map(t => (
-            <div key={t.id} onClick={() => setShowDetail(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
+            <div key={t.id} onClick={() => openTicket(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
                   <span style={{ fontSize: 11, color: C.textMuted, ...mono }}>{t.id}</span>
@@ -308,7 +317,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
       {/* Ticket detail */}
       {(tab === "my-tickets" || tab === "all-tickets" || tab === "assigned") && detailTicket && (
         <div>
-          <button style={{ ...btnS, marginBottom: 24, fontSize: 11 }} onClick={() => setShowDetail(null)}>&larr; BACK</button>
+          <button style={{ ...btnS, marginBottom: 24, fontSize: 11 }} onClick={() => closeTicket()}>&larr; BACK</button>
           <div style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 16, marginBottom: 20 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div><div style={{ fontSize: 12, color: C.textMuted, ...mono }}>{detailTicket.id}</div><div style={{ fontSize: 22, fontWeight: 800, color: C.white, marginTop: 4, lineHeight: 1.2 }}>{detailTicket.title}</div></div>
@@ -429,7 +438,7 @@ function CommentBox({ ticketId, onSubmit }) {
 function TDDashboard({ tickets, config, currentUser, onRefresh }) {
   const [view, setView] = useState("kanban");
   const [modal, setModal] = useState(null);
-  const [detail, setDetail] = useState(null);
+  const [detail, setDetail] = useState(() => { const h = window.location.hash.slice(1); return h.startsWith("VFX-") ? { id: h } : null; });
   const [editTarget, setEditTarget] = useState(null);
   const [search, setSearch] = useState("");
   const [filterDept, setFilterDept] = useState("All");
@@ -443,6 +452,15 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
 
   const team        = config.team        || ["Unassigned"];
   const departments = config.departments || [];
+
+  const openTicketTD  = (t) => { window.location.hash = t.id; setDetail(t); };
+  const closeTicketTD = ()  => { history.pushState(null, "", window.location.pathname); setDetail(null); };
+
+  useEffect(() => {
+    const onHash = () => { const id = window.location.hash.slice(1); if (id.startsWith("VFX-")) { const t = tickets.find(x => x.id === id); setDetail(t || { id }); } else setDetail(null); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [tickets]);
 
   useEffect(() => {
     if (!detail) { setDetailFull(null); return; }
@@ -471,11 +489,11 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
     try {
       if (editTarget) await api.patch(`/api/tickets/${editTarget.id}`, data);
       else await api.post("/api/tickets", data);
-      setModal(null); setEditTarget(null); setDetail(null); onRefresh();
+      setModal(null); setEditTarget(null); closeTicketTD(); onRefresh();
     } catch (e) { alert("Error: " + e.message); }
   };
   const changeStatus  = async (id, status) => { await api.patch(`/api/tickets/${id}`, { status }); onRefresh(); setDetail(d => d && d.id === id ? { ...d, status } : d); };
-  const handleDelete  = async (id) => { if (!confirm("Delete?")) return; await api.del(`/api/tickets/${id}`); setDetail(null); onRefresh(); };
+  const handleDelete  = async (id) => { if (!confirm("Delete?")) return; await api.del(`/api/tickets/${id}`); closeTicketTD(); onRefresh(); };
   const handleComment = async (tid, text) => {
     await api.post(`/api/tickets/${tid}/comments`, { text });
     api.get(`/api/tickets/${tid}`).then(setDetailFull).catch(() => {});
@@ -492,7 +510,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
 
   // ── Card ──
   const Card = ({ ticket: t }) => (
-    <div onClick={() => setDetail(t)} style={{ borderBottom: `1px solid ${C.border}`, padding: "10px 12px", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+    <div onClick={() => openTicketTD(t)} style={{ borderBottom: `1px solid ${C.border}`, padding: "10px 12px", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
       <div style={{ fontSize: 10, color: C.textDim, ...mono, marginBottom: 3 }}>{t.id}</div>
       <div style={{ fontSize: 13, fontWeight: 600, color: C.white, marginBottom: 6, lineHeight: 1.3 }}>{t.title}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
@@ -544,14 +562,14 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
   const DetailView = () => {
     const t = detailFull || tickets.find(x => x.id === detail.id) || detail;
     return (
-      <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }} onClick={() => setDetail(null)}>
+      <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }} onClick={() => closeTicketTD()}>
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, width: "90%", maxWidth: 680, maxHeight: "90vh", overflow: "auto", padding: 28 }} onClick={e => e.stopPropagation()}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
             <div><div style={{ fontSize: 11, ...mono, color: C.textMuted }}>{t.id}</div><div style={{ fontSize: 22, fontWeight: 800, color: C.white, marginTop: 2, lineHeight: 1.2 }}>{t.title}</div>{t.reporter && <div style={{ fontSize: 11, ...mono, color: C.textDim, marginTop: 6 }}>REPORTED BY {t.reporter.toUpperCase()}</div>}</div>
             <div style={{ display: "flex", gap: 6 }}>
-              <button style={btnS} onClick={() => { setEditTarget(t); setModal("edit"); setDetail(null); }}>EDIT</button>
+              <button style={btnS} onClick={() => { setEditTarget(t); setModal("edit"); closeTicketTD(); }}>EDIT</button>
               <button style={btnDanger} onClick={() => handleDelete(t.id)}>DEL</button>
-              <button style={btnS} onClick={() => setDetail(null)}>CLOSE</button>
+              <button style={btnS} onClick={() => closeTicketTD()}>CLOSE</button>
             </div>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16, marginBottom: 24 }}>
@@ -659,7 +677,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
               </tr></thead>
               <tbody>
                 {filtered.map(t => (
-                  <tr key={t.id} style={{ cursor: "pointer" }} onClick={() => setDetail(t)} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = ""}>
+                  <tr key={t.id} style={{ cursor: "pointer" }} onClick={() => openTicketTD(t)} onMouseEnter={e => e.currentTarget.style.background = C.surface2} onMouseLeave={e => e.currentTarget.style.background = ""}>
                     <td style={{ padding: "8px 10px", fontSize: 11, ...mono, color: C.textMuted, borderBottom: `1px solid ${C.border}` }}>{t.id}</td>
                     <td style={{ padding: "8px 10px", fontSize: 13, fontWeight: 600, color: C.white, borderBottom: `1px solid ${C.border}`, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</td>
                     <td style={{ padding: "8px 10px", fontSize: 11, ...mono, color: C.textDim, borderBottom: `1px solid ${C.border}` }}>{t.reporter || "—"}</td>
