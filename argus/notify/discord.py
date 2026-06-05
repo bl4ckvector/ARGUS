@@ -56,8 +56,14 @@ def _open_dm(discord_user_id: str) -> str | None:
 
 def _send(discord_user_id: str, embed: dict) -> None:
     channel_id = _open_dm(discord_user_id)
-    if channel_id:
-        _request("POST", f"/channels/{channel_id}/messages", {"embeds": [embed]})
+    if not channel_id:
+        log.warning("Could not open DM channel for Discord user %s", discord_user_id)
+        return
+    result = _request("POST", f"/channels/{channel_id}/messages", {"embeds": [embed]})
+    if result:
+        log.info("Discord DM sent to user %s (channel %s)", discord_user_id, channel_id)
+    else:
+        log.warning("Discord DM to user %s failed (channel %s)", discord_user_id, channel_id)
 
 
 # ── Embed helpers ────────────────────────────────────────────────────────────

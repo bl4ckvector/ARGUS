@@ -129,8 +129,16 @@ def update_ticket(
     existing = db.get_ticket(ticket_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    if caller["role"] != "td" and existing["reporter"] != caller["username"]:
-        raise HTTPException(status_code=403, detail="You can only edit your own tickets")
+
+    if caller["role"] != "td":
+        is_reporter = existing["reporter"] == caller["username"]
+        is_assignee = existing.get("assignee") == caller["username"]
+        if not is_reporter and not is_assignee:
+            raise HTTPException(status_code=403, detail="You can only edit tickets you reported or are assigned to")
+        if is_assignee and not is_reporter:
+            disallowed = set(update_data.keys()) - {"status"}
+            if disallowed:
+                raise HTTPException(status_code=403, detail="Assignees can only update the status")
 
     ticket = db.update_ticket(ticket_id, update_data)
     if ticket is None:

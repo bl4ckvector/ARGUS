@@ -128,6 +128,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
   }, [showDetail]);
 
   const myTickets = useMemo(() => tickets.filter(t => t.reporter === currentUser).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser]);
+  const assignedTickets = useMemo(() => tickets.filter(t => t.assignee === currentUser).sort((a, b) => b.created.localeCompare(a.created)), [tickets, currentUser]);
   const detailTicket = detailFull || (showDetail ? tickets.find(t => t.id === showDetail) : null);
 
   const [allFilter, setAllFilter] = useState({ dept: "All", priority: "All", dcc: "All", user: "" });
@@ -156,11 +157,19 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
     onRefresh();
   };
 
+  const handleStatusChange = async (ticketId, status) => {
+    try {
+      await api.patch(`/api/tickets/${ticketId}`, { status });
+      onRefresh();
+      api.get(`/api/tickets/${ticketId}`).then(setDetailFull).catch(() => {});
+    } catch (e) { alert("Failed: " + e.message); }
+  };
+
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 20px" }}>
       {/* Tabs */}
       <div style={{ display: "flex", gap: 0, marginBottom: 32, borderBottom: `1px solid ${C.border}` }}>
-        {[["submit", "REPORT ISSUE"], ["my-tickets", `MY TICKETS [${myTickets.length}]`], ["all-tickets", `ALL TICKETS [${tickets.length}]`], ["profile", "PROFILE"]].map(([k, l]) => (
+        {[["submit", "REPORT ISSUE"], ["my-tickets", `MY TICKETS [${myTickets.length}]`], ["assigned", `ASSIGNED [${assignedTickets.length}]`], ["all-tickets", `ALL TICKETS [${tickets.length}]`], ["profile", "PROFILE"]].map(([k, l]) => (
           <button key={k} onClick={() => { setTab(k); setShowDetail(null); }} style={{ padding: "12px 20px", border: "none", borderBottom: tab === k ? "2px solid #fff" : "2px solid transparent", cursor: "pointer", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", ...mono, background: "transparent", color: tab === k ? C.white : C.textMuted, transition: "all .1s" }}>{l}</button>
         ))}
       </div>
@@ -220,6 +229,37 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
         </div>
       )}
 
+      {/* Assigned to me */}
+      {tab === "assigned" && !showDetail && (
+        <div>
+          {assignedTickets.length === 0 ? (
+            <div style={{ textAlign: "center", padding: 60, color: C.textDim, ...mono, fontSize: 13 }}>NO TICKETS ASSIGNED TO YOU</div>
+          ) : (
+            <div>
+              {assignedTickets.map((t) => (
+                <div key={t.id} onClick={() => setShowDetail(t.id)} style={{ borderBottom: `1px solid ${C.border}`, padding: "14px 0", cursor: "pointer", transition: "all .1s" }} onMouseEnter={e => e.currentTarget.style.paddingLeft = "8px"} onMouseLeave={e => e.currentTarget.style.paddingLeft = "0"}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                      <span style={{ fontSize: 11, color: C.textMuted, ...mono }}>{t.id}</span>
+                      <span style={{ fontSize: 14, fontWeight: 600, color: C.white }}>{t.title}</span>
+                    </div>
+                    <StatusTag status={t.status} />
+                  </div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <PriorityTag priority={t.priority} /><TypeTag type={t.type} />
+                    <span style={{ fontSize: 11, color: C.textDim, ...mono }}>{t.department}</span>
+                    {t.dcc && t.dcc !== "N/A" && <span style={{ fontSize: 11, color: C.textDim, ...mono }}>{t.dcc}</span>}
+                    <span style={{ flex: 1 }} />
+                    <span style={{ fontSize: 11, color: C.textDim, ...mono }}>by {t.reporter}</span>
+                    {t.due && <span style={{ fontSize: 11, color: C.textDim, ...mono }}>due {t.due}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* All Tickets */}
       {tab === "all-tickets" && !showDetail && (
         <div>
@@ -266,7 +306,7 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
       {tab === "profile" && <ProfileTab user={user} onUpdate={onUserUpdate} />}
 
       {/* Ticket detail */}
-      {(tab === "my-tickets" || tab === "all-tickets") && detailTicket && (
+      {(tab === "my-tickets" || tab === "all-tickets" || tab === "assigned") && detailTicket && (
         <div>
           <button style={{ ...btnS, marginBottom: 24, fontSize: 11 }} onClick={() => setShowDetail(null)}>&larr; BACK</button>
           <div style={{ borderBottom: `1px solid ${C.border}`, paddingBottom: 16, marginBottom: 20 }}>
@@ -275,6 +315,14 @@ function ArtistPortal({ tickets, currentUser, config, onRefresh, user, onUserUpd
               <StatusTag status={detailTicket.status} />
             </div>
           </div>
+          {tab === "assigned" && (
+            <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 20, flexWrap: "wrap" }}>
+              <span style={{ ...labelS, lineHeight: "28px", marginBottom: 0, marginRight: 4 }}>UPDATE STATUS:</span>
+              {STATUSES.filter(s => s !== detailTicket.status).map(s => (
+                <button key={s} style={{ ...btnS, fontSize: 10, padding: "4px 10px" }} onClick={() => handleStatusChange(detailTicket.id, s)}><StatusDot status={s} />{s.toUpperCase()}</button>
+              ))}
+            </div>
+          )}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 20, marginBottom: 24 }}>
             {[["PRIORITY", <PriorityTag priority={detailTicket.priority} />], ["TYPE", <TypeTag type={detailTicket.type} />], ["DEPT", detailTicket.department], ["DCC", detailTicket.dcc || "—"], ["SHOT", detailTicket.shot || "—"], ["ASSIGNED", detailTicket.assignee !== "Unassigned" ? <span style={{ display: "flex", alignItems: "center", gap: 6 }}><Avatar name={detailTicket.assignee} />{detailTicket.assignee}</span> : <span style={{ color: C.textDim }}>—</span>], ["SUBMITTED", detailTicket.created], ["DUE", detailTicket.due || "—"]].map(([l, v], i) => (
               <div key={i}><div style={{ ...labelS, marginBottom: 4 }}>{l}</div><div style={{ fontSize: 13, color: C.text }}>{v}</div></div>
@@ -743,8 +791,6 @@ function LoginScreen({ onLogin }) {
   const [username, setUsername]               = useState("");
   const [lookupState, setLookupState]         = useState("idle"); // idle | loading | found | not_found | offline
   const [employee, setEmployee]               = useState(null);
-  const [displayName, setDisplayName]         = useState("");
-  const [department, setDepartment]           = useState("");
   const [requiresPassword, setRequiresPassword] = useState(false);
   const [password, setPassword]               = useState("");
   const [saving, setSaving]                   = useState(false);
@@ -774,23 +820,22 @@ function LoginScreen({ onLogin }) {
     if (!uname) { setError("Username required"); return; }
     if (requiresPassword && !password) { setError("Password required"); return; }
     setSaving(true); setError("");
-    const base = employee
-      ? { username: uname, display_name: employee.display_name, department: employee.department }
-      : { username: uname, display_name: displayName.trim() || uname, department };
-    const payload = requiresPassword ? { ...base, password } : base;
+    const payload = { username: uname, ...(requiresPassword ? { password } : {}) };
     try {
       const user = await api.post("/api/auth/login", payload);
       localStorage.setItem("argus_user", JSON.stringify(user));
       onLogin(user);
     } catch (e) {
       const msg = (e.message || "").toLowerCase();
-      setError(msg.includes("invalid password") ? "Invalid password" : "Connection failed: " + e.message);
+      if (msg.includes("invalid password")) setError("Invalid password.");
+      else if (msg.includes("not registered")) setError("You are not registered in ZFX Directory — contact your supervisor.");
+      else if (msg.includes("unreachable")) setError("ZFX Directory is offline — contact IT.");
+      else setError("Connection failed: " + e.message);
     }
     setSaving(false);
   };
 
-  const showManual  = lookupState === "not_found" || lookupState === "offline";
-  const canSignIn   = lookupState === "found" || showManual;
+  const canSignIn = lookupState === "found" || lookupState === "offline";
 
   return (
     <div style={{ background: C.bg, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -834,32 +879,25 @@ function LoginScreen({ onLogin }) {
           </div>
         )}
 
-        {/* Not in directory — manual fields */}
+        {/* Not in directory — hard block */}
         {lookupState === "not_found" && (
-          <div style={{ border: `1px solid ${C.high}`, padding: "10px 12px", marginBottom: 16, fontSize: 11, color: C.high, ...mono }}>
-            NOT IN DIRECTORY — fill in your details below
+          <div style={{ border: `1px solid ${C.critical}`, padding: "14px 16px", marginBottom: 20 }}>
+            <div style={{ fontSize: 10, color: C.critical, ...mono, fontWeight: 700, letterSpacing: "0.1em", marginBottom: 6 }}>ACCESS DENIED</div>
+            <div style={{ fontSize: 12, color: C.text, lineHeight: 1.6 }}>
+              <strong>{username.trim()}</strong> is not registered in ZFX Directory.<br />
+              Contact your supervisor or IT to have your account set up.
+            </div>
           </div>
         )}
 
-        {/* Directory offline — manual fields */}
+        {/* Directory offline */}
         {lookupState === "offline" && (
-          <div style={{ border: `1px solid ${C.border}`, padding: "10px 12px", marginBottom: 16, fontSize: 11, color: C.textMuted, ...mono }}>
-            DIRECTORY OFFLINE — enter details manually
+          <div style={{ border: `1px solid ${C.border}`, padding: "14px 16px", marginBottom: 20 }}>
+            <div style={{ fontSize: 10, color: C.textMuted, ...mono, fontWeight: 700, letterSpacing: "0.1em", marginBottom: 6 }}>DIRECTORY OFFLINE</div>
+            <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6 }}>
+              ZFX Directory is unreachable. If you already have an Argus account, you can still sign in.
+            </div>
           </div>
-        )}
-
-        {/* Manual fallback */}
-        {showManual && (
-          <>
-            <div style={{ marginBottom: 16 }}>
-              <label style={labelS}>Display Name</label>
-              <input style={inputS} value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="First Last" onKeyDown={e => { if (e.key === "Enter") handleLogin(); }} />
-            </div>
-            <div style={{ marginBottom: 24 }}>
-              <label style={labelS}>Department</label>
-              <input style={inputS} value={department} onChange={e => setDepartment(e.target.value)} placeholder="Pipeline, Lighting, FX..." onKeyDown={e => { if (e.key === "Enter") handleLogin(); }} />
-            </div>
-          </>
         )}
 
         {/* Idle prompt */}
