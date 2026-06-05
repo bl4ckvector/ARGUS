@@ -541,7 +541,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
         <PriorityTag priority={t.priority} /><TypeTag type={t.type} />
         <span style={{ flex: 1 }} /><Avatar name={t.assignee} />
       </div>
-      {t.reporter && <div style={{ marginTop: 4, fontSize: 10, color: C.textDim, ...mono }}>{t.reporter}</div>}
+      {t.assignee && t.assignee !== "Unassigned" && <div style={{ marginTop: 4, fontSize: 10, color: C.textDim, ...mono }}>{t.assignee}</div>}
     </div>
   );
 
