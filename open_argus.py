@@ -12,7 +12,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-DEFAULT_URL = "http://tickets.zebufx.zebuanimation.local:8002"
+DEFAULT_URL = "http://tickets.zebufx.zebuanimation.local"
 
 
 def _get_url() -> str:
