@@ -484,9 +484,47 @@ function TicketPage({ ticketId, user, config, onBack, onRefresh }) {
 // ═══════════════════════════════════════════════════════════════════════
 // TD DASHBOARD
 // ═══════════════════════════════════════════════════════════════════════
+const NEW_TICKET_INIT = { title: "", type: "Bug", priority: "Medium", department: "Pipeline", status: "Backlog", assignee: "Unassigned", description: "", shot: "", dcc: "N/A", stepsToReproduce: "", due: "" };
+
+function NewTicketModal({ form, departments, team, dccTools, onClose, onSave, onChange }) {
+  const s = (k, v) => onChange(k, v);
+  const f = form;
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }} onClick={onClose}>
+      <div style={{ background: C.surface, border: `1px solid ${C.border}`, width: "90%", maxWidth: 580, maxHeight: "90vh", overflow: "auto", padding: 28 }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 14, fontWeight: 700, ...mono, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>NEW TICKET</div>
+        <div style={{ marginBottom: 16 }}><label style={labelS}>Title</label><input style={inputS} value={f.title} onChange={e => s("title", e.target.value)} /></div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+          <div><label style={labelS}>Type</label><select style={selectS} value={f.type} onChange={e => s("type", e.target.value)}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
+          <div><label style={labelS}>Priority</label><select style={selectS} value={f.priority} onChange={e => s("priority", e.target.value)}>{PRIORITIES.map(p => <option key={p}>{p}</option>)}</select></div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+          <div><label style={labelS}>Department</label><select style={selectS} value={f.department} onChange={e => s("department", e.target.value)}>{departments.map(d => <option key={d}>{d}</option>)}</select></div>
+          <div><label style={labelS}>Status</label><select style={selectS} value={f.status} onChange={e => s("status", e.target.value)}>{STATUSES.map(st => <option key={st}>{st}</option>)}</select></div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+          <div><label style={labelS}>Assignee</label><select style={selectS} value={f.assignee} onChange={e => s("assignee", e.target.value)}>{team.map(t => <option key={t}>{t}</option>)}</select></div>
+          <div><label style={labelS}>Due</label><input style={inputS} type="date" value={f.due} onChange={e => s("due", e.target.value)} /></div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+          <div><label style={labelS}>Shot / Asset</label><input style={inputS} value={f.shot} onChange={e => s("shot", e.target.value)} /></div>
+          <div><label style={labelS}>DCC</label><select style={selectS} value={f.dcc} onChange={e => s("dcc", e.target.value)}>{dccTools.map(d => <option key={d}>{d}</option>)}</select></div>
+        </div>
+        <div style={{ marginBottom: 16 }}><label style={labelS}>Description</label><textarea style={textareaS} value={f.description} onChange={e => s("description", e.target.value)} /></div>
+        <div style={{ marginBottom: 24 }}><label style={labelS}>Steps to reproduce</label><textarea style={{ ...textareaS, minHeight: 50 }} value={f.stepsToReproduce} onChange={e => s("stepsToReproduce", e.target.value)} /></div>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          <button style={btnS} onClick={onClose}>CANCEL</button>
+          <button style={btnWhite} onClick={() => { if (!f.title.trim()) return; onSave(f); }}>CREATE</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function TDDashboard({ tickets, config, currentUser, onRefresh }) {
   const [view, setView] = useState("kanban");
   const [modal, setModal] = useState(null);
+  const [newTicketForm, setNewTicketForm] = useState(NEW_TICKET_INIT);
   const [search, setSearch] = useState("");
   const [filterDept, setFilterDept] = useState("All");
   const [filterPriority, setFilterPriority] = useState("All");
@@ -520,7 +558,7 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
   const saveTicket = async (data) => {
     try {
       await api.post("/api/tickets", data);
-      setModal(null); onRefresh();
+      setModal(null); setNewTicketForm(NEW_TICKET_INIT); onRefresh();
     } catch (e) { alert("Error: " + e.message); }
   };
   const handleExport  = async () => { const d = await api.get("/api/export"); const b = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = "argus-export.json"; a.click(); URL.revokeObjectURL(u); };
@@ -545,41 +583,6 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
     </div>
   );
 
-  // ── New Ticket Modal ──
-  const EditModal = () => {
-    const [f, sF] = useState({ title: "", type: "Bug", priority: "Medium", department: "Pipeline", status: "Backlog", assignee: "Unassigned", description: "", shot: "", dcc: "N/A", stepsToReproduce: "", due: "" });
-    const s = (k, v) => sF(x => ({ ...x, [k]: v }));
-    return (
-      <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }} onClick={() => setModal(null)}>
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, width: "90%", maxWidth: 580, maxHeight: "90vh", overflow: "auto", padding: 28 }} onClick={e => e.stopPropagation()}>
-          <div style={{ fontSize: 14, fontWeight: 700, ...mono, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>NEW TICKET</div>
-          <div style={{ marginBottom: 16 }}><label style={labelS}>Title</label><input style={inputS} value={f.title} onChange={e => s("title", e.target.value)} /></div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
-            <div><label style={labelS}>Type</label><select style={selectS} value={f.type} onChange={e => s("type", e.target.value)}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
-            <div><label style={labelS}>Priority</label><select style={selectS} value={f.priority} onChange={e => s("priority", e.target.value)}>{PRIORITIES.map(p => <option key={p}>{p}</option>)}</select></div>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
-            <div><label style={labelS}>Department</label><select style={selectS} value={f.department} onChange={e => s("department", e.target.value)}>{departments.map(d => <option key={d}>{d}</option>)}</select></div>
-            <div><label style={labelS}>Status</label><select style={selectS} value={f.status} onChange={e => s("status", e.target.value)}>{STATUSES.map(st => <option key={st}>{st}</option>)}</select></div>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
-            <div><label style={labelS}>Assignee</label><select style={selectS} value={f.assignee} onChange={e => s("assignee", e.target.value)}>{team.map(t => <option key={t}>{t}</option>)}</select></div>
-            <div><label style={labelS}>Due</label><input style={inputS} type="date" value={f.due} onChange={e => s("due", e.target.value)} /></div>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
-            <div><label style={labelS}>Shot / Asset</label><input style={inputS} value={f.shot} onChange={e => s("shot", e.target.value)} /></div>
-            <div><label style={labelS}>DCC</label><select style={selectS} value={f.dcc} onChange={e => s("dcc", e.target.value)}>{(config.dccTools || []).map(d => <option key={d}>{d}</option>)}</select></div>
-          </div>
-          <div style={{ marginBottom: 16 }}><label style={labelS}>Description</label><textarea style={textareaS} value={f.description} onChange={e => s("description", e.target.value)} /></div>
-          <div style={{ marginBottom: 24 }}><label style={labelS}>Steps to reproduce</label><textarea style={{ ...textareaS, minHeight: 50 }} value={f.stepsToReproduce} onChange={e => s("stepsToReproduce", e.target.value)} /></div>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-            <button style={btnS} onClick={() => setModal(null)}>CANCEL</button>
-            <button style={btnWhite} onClick={() => { if (!f.title.trim()) return; saveTicket(f); }}>CREATE</button>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   return (
     <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
@@ -738,7 +741,15 @@ function TDDashboard({ tickets, config, currentUser, onRefresh }) {
           </div>
         )}
       </div>
-      {modal === "create" && <EditModal />}
+      {modal === "create" && <NewTicketModal
+        form={newTicketForm}
+        departments={departments}
+        team={team}
+        dccTools={config.dccTools || []}
+        onClose={() => { setModal(null); setNewTicketForm(NEW_TICKET_INIT); }}
+        onSave={saveTicket}
+        onChange={(k, v) => setNewTicketForm(x => ({ ...x, [k]: v }))}
+      />}
       {teamEditUser && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }} onClick={() => setTeamEditUser(null)}>
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, padding: 28, width: 440 }} onClick={e => e.stopPropagation()}>
