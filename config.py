@@ -72,6 +72,7 @@ DEPARTMENTS = [
     "FX",
     "Generalist",
     "Groom",
+    "IT",
     "Layout/Env",
     "Lighting",
     "Modeling",
