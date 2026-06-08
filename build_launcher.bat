@@ -57,7 +57,7 @@ if exist "%PROJECT_DIR%open_argus.build"         rd /s /q "%PROJECT_DIR%open_arg
 if exist "%PROJECT_DIR%open_argus.onefile-build" rd /s /q "%PROJECT_DIR%open_argus.onefile-build"
 
 :: ── Write the URL config file next to the exe ────────────
-echo http://tickets.zebufx.zebuanimation.local:8002> "%OUTPUT_DIR%\argus_url.txt"
+echo http://tickets.zebufx.zebuanimation.local> "%OUTPUT_DIR%\argus_url.txt"
 
 :: ── Done ──────────────────────────────────────────────────
 echo.
