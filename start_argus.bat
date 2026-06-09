@@ -3,36 +3,46 @@ setlocal enabledelayedexpansion
 
 :: ============================================================
 ::  Argus | Ticketing System — Auto-start
-::  Place a shortcut to this file in the Windows Startup folder:
-::    C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp
 ::
-::  For true boot-time start with no login, use Task Scheduler:
+::  USAGE:
+::    start_argus.bat            — Start the server now
+::    start_argus.bat register   — Register as a Windows startup task (requires Admin)
+::    start_argus.bat unregister — Remove the startup task (requires Admin)
+::
+::  To run at boot with no login required, use Task Scheduler:
 ::    Trigger  : At startup
-::    Action   : Start a program -> this .bat file
+::    Action   : start_argus.bat
 ::    Run as   : SYSTEM  (or a service account with Python access)
 ::    Settings : Run whether user is logged on or not
+::
+::  Or just run:  start_argus.bat register  (as Administrator)
 :: ============================================================
 
 :: ── Configuration ─────────────────────────────────────────
 :: Compiled exe (Nuitka build — recommended for production):
-set ARGUS_DIR=Q:\METAL\tools\ARGUS_server
+set ARGUS_DIR=D:\ZBU_DEV\ARGUS_server
 set ARGUS_EXE=%ARGUS_DIR%\argus_server.exe
 
 :: Source / dev mode (set USE_SOURCE=1 to run via Python instead):
-set USE_SOURCE=0
-set SOURCE_DIR=Q:\METAL\tools\ARGUS
+set USE_SOURCE=1
+set SOURCE_DIR=D:\ZBU_DEV\ARGUS
 set PYTHON=python
+
+:: Task Scheduler task name (used by register/unregister):
+set TASK_NAME=ArgusServer
 :: ──────────────────────────────────────────────────────────
 
-:: Locale-independent date (YYYYMMDD) via wmic
+:: Route subcommands before any path checks
+if /i "%1"=="register"   goto :register
+if /i "%1"=="unregister" goto :unregister
+
+:: ── Locale-independent date (YYYYMMDD) via wmic ───────────
 for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value 2^>nul') do set _DT=%%I
 set LOG_DATE=%_DT:~0,8%
 if "%LOG_DATE%"=="" set LOG_DATE=00000000
 
 set LOG_DIR=%ARGUS_DIR%\logs
 set LOG_FILE=%LOG_DIR%\argus_%LOG_DATE%.log
-
-:: ── Pre-flight checks ──────────────────────────────────────
 
 :: ── Select mode ───────────────────────────────────────────
 if "%USE_SOURCE%"=="1" (
@@ -81,3 +91,70 @@ echo Argus Server launched successfully.
 echo Log: %LOG_FILE%
 echo Window will close in 5 seconds...
 timeout /t 5 >nul
+exit /b 0
+
+:: ── Register with Task Scheduler ──────────────────────────
+:register
+net session >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: Administrator privileges required.
+    echo        Right-click start_argus.bat and choose "Run as administrator".
+    pause
+    exit /b 1
+)
+
+echo Registering "%TASK_NAME%" with Task Scheduler...
+
+schtasks /create ^
+    /tn "%TASK_NAME%" ^
+    /tr "\"%~f0\"" ^
+    /sc onstart ^
+    /ru SYSTEM ^
+    /rl HIGHEST ^
+    /delay 0001:00 ^
+    /f >nul
+
+if errorlevel 1 (
+    echo ERROR: Failed to create scheduled task.
+    pause
+    exit /b 1
+)
+
+echo.
+echo SUCCESS: Argus Server will now start automatically at system boot.
+echo   Task name : %TASK_NAME%
+echo   Script    : %~f0
+echo   Trigger   : At startup (1-minute delay)
+echo   Runs as   : SYSTEM
+echo.
+echo To remove: start_argus.bat unregister  (as Administrator)
+pause
+exit /b 0
+
+:: ── Unregister from Task Scheduler ────────────────────────
+:unregister
+net session >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: Administrator privileges required.
+    echo        Right-click start_argus.bat and choose "Run as administrator".
+    pause
+    exit /b 1
+)
+
+schtasks /query /tn "%TASK_NAME%" >nul 2>&1
+if errorlevel 1 (
+    echo INFO: No scheduled task named "%TASK_NAME%" found — nothing to remove.
+    pause
+    exit /b 0
+)
+
+schtasks /delete /tn "%TASK_NAME%" /f >nul
+if errorlevel 1 (
+    echo ERROR: Failed to remove scheduled task.
+    pause
+    exit /b 1
+)
+
+echo SUCCESS: Startup task "%TASK_NAME%" has been removed.
+pause
+exit /b 0
