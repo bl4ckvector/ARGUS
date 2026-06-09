@@ -63,6 +63,13 @@ TD_USERS: list[str] = [
     if u.strip()
 ]
 
+# Departments whose members are automatically granted the TD role.
+# Users in these departments get TD access when they register or on server startup.
+TD_DEPARTMENTS: list[str] = [
+    d.strip() for d in os.environ.get("ARGUS_TD_DEPARTMENTS", "IT").split(",")
+    if d.strip()
+]
+
 DEPARTMENTS = [
     "Animation",
     "Assets",
