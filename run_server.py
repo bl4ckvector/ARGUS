@@ -31,7 +31,7 @@ except NameError:
     _base = Path(__file__).resolve().parent
 load_dotenv(_base / ".env")
 
-from config import HOST, PORT, DB_PATH, BACKUP_DIR, TD_USERS, KITE_BOT_TOKEN, ARGUS_URL
+from config import HOST, PORT, DB_PATH, BACKUP_DIR, TD_USERS, TD_DEPARTMENTS, KITE_BOT_TOKEN, ARGUS_URL
 
 logging.basicConfig(
     level=logging.INFO,
@@ -78,6 +78,15 @@ def _ensure_td_users() -> None:
             )
 
 
+def _ensure_td_departments() -> None:
+    """Promote all existing users whose department is in TD_DEPARTMENTS to the TD role."""
+    import argus.db as db
+    for user in db.get_all_users():
+        if user["department"] in TD_DEPARTMENTS and user["role"] != "td":
+            db.update_user_role(user["username"], "td")
+            log.info("Promoted '%s' (%s) to TD role", user["username"], user["department"])
+
+
 def _sync_directory() -> None:
     """Pull all active staff from ZFX Directory and pre-register them in Argus."""
     import json
@@ -100,6 +109,7 @@ def main() -> None:
     db.init_db()
     _ensure_td_users()
     _sync_directory()
+    _ensure_td_departments()
 
     _start_scheduler()
 

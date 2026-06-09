@@ -5,7 +5,7 @@ from datetime import datetime
 
 import bcrypt
 
-from config import DEFAULT_ROLE
+from config import DEFAULT_ROLE, TD_DEPARTMENTS
 from argus.db.connection import get_db, _with_retry
 
 log = logging.getLogger("argus")
@@ -16,6 +16,7 @@ def register_user(username: str, display_name: str = "", department: str = "") -
     """Register a new user or update last_seen. Called on every page load."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     display = display_name or username
+    role = "td" if department in TD_DEPARTMENTS else DEFAULT_ROLE
 
     with get_db() as conn:
         existing = conn.execute(
@@ -30,7 +31,7 @@ def register_user(username: str, display_name: str = "", department: str = "") -
             conn.execute(
                 """INSERT INTO users (username, display_name, department, role, created, last_seen)
                    VALUES (?, ?, ?, ?, ?, ?)""",
-                (username, display, department, DEFAULT_ROLE, now, now),
+                (username, display, department, role, now, now),
             )
 
     return get_user(username)  # type: ignore[return-value]
