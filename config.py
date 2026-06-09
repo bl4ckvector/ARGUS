@@ -94,7 +94,7 @@ DEPARTMENTS = [
 # URL of the centralized employee directory service (ZFXDIRECTORY project).
 # Argus uses it to pre-fill login details. If unreachable, login falls back
 # to manual entry — Argus keeps working either way.
-ZFXDIRECTORY_URL = os.environ.get("ZFXDIRECTORY_URL", "http://localhost:8001")
+ZFXDIRECTORY_URL = os.environ.get("ZFXDIRECTORY_URL", "http://directory.zebufx.zebuanimation.local")
 
 DCC_TOOLS = [
     "N/A", "Maya", "Houdini", "Nuke", "Katana", "Mari",
