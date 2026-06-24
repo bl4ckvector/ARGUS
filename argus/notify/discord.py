@@ -12,7 +12,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 import argus.db as db
-from config import KITE_BOT_TOKEN, ARGUS_URL
+from config import KITE_BOT_TOKEN, ARGUS_URL, PIPELINE_OWNERS, IT_OWNERS, IT_DEPARTMENT
 
 log = logging.getLogger("argus.notify")
 
@@ -133,12 +133,15 @@ def _recipients(*usernames: str) -> dict[str, str]:
 # ── Event handlers ───────────────────────────────────────────────────────────
 
 def on_ticket_created(ticket: dict) -> None:
-    """DM the reporter (confirmation) and assignee (assignment notice)."""
+    """DM the reporter, assignee, and every pipeline owner about a new ticket."""
     if not KITE_BOT_TOKEN:
         return
 
     reporter = ticket.get("reporter", "")
     assignee = ticket.get("assignee", "Unassigned")
+
+    # Track every Discord ID we've already DMed so owners aren't double-notified.
+    notified: set[str] = set()
 
     reporter_id = _discord_id(reporter)
     if reporter_id:
@@ -156,6 +159,7 @@ def on_ticket_created(ticket: dict) -> None:
         if ticket.get("shot"):
             embed["fields"].append({"name": "Shot", "value": ticket["shot"], "inline": True})
         _send(reporter_id, embed)
+        notified.add(reporter_id)
 
     if assignee != "Unassigned" and assignee != reporter:
         assignee_id = _discord_id(assignee)
@@ -171,6 +175,57 @@ def on_ticket_created(ticket: dict) -> None:
                 ],
             }, ticket["id"])
             _send(assignee_id, embed)
+            notified.add(assignee_id)
+
+    _notify_pipeline_owners(ticket, notified)
+
+    if ticket.get("department", "") == IT_DEPARTMENT:
+        _notify_it_owners(ticket, notified)
+
+
+def _notify_owners(
+    ticket: dict, owners: list[str], notified: set[str], title: str
+) -> None:
+    """DM each owner in `owners` about a new ticket, skipping anyone already notified."""
+    reporter = ticket.get("reporter", "")
+    assignee = ticket.get("assignee", "Unassigned")
+
+    for owner in owners:
+        owner_id = _discord_id(owner)
+        if not owner_id or owner_id in notified:
+            continue
+        embed = _build_embed({
+            "title": title,
+            "description": ticket["title"],
+            "color": _priority_color(ticket.get("priority", "Medium")),
+            "fields": [
+                {"name": "Type",       "value": ticket.get("type", "Bug"),        "inline": True},
+                {"name": "Priority",   "value": ticket.get("priority", "Medium"), "inline": True},
+                {"name": "Department", "value": ticket.get("department", ""),     "inline": True},
+                {"name": "Reporter",   "value": reporter,                         "inline": True},
+                {"name": "Assignee",   "value": assignee,                         "inline": True},
+            ],
+        }, ticket["id"])
+        if ticket.get("shot"):
+            embed["fields"].append({"name": "Shot", "value": ticket["shot"], "inline": True})
+        _send(owner_id, embed)
+        notified.add(owner_id)
+
+
+def _notify_pipeline_owners(ticket: dict, notified: set[str]) -> None:
+    """DM each pipeline owner about a new ticket, skipping anyone already notified."""
+    _notify_owners(
+        ticket, PIPELINE_OWNERS, notified,
+        f"\U0001f4e5  New Ticket Logged — {ticket['id']}",
+    )
+
+
+def _notify_it_owners(ticket: dict, notified: set[str]) -> None:
+    """DM each IT owner about a new IT-department ticket, skipping anyone already notified."""
+    _notify_owners(
+        ticket, IT_OWNERS, notified,
+        f"\U0001f5a5️  New IT Ticket — {ticket['id']}",
+    )
 
 
 def on_ticket_updated(old: dict, new: dict, changed: dict) -> None:
