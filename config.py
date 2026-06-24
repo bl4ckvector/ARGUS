@@ -110,3 +110,26 @@ KITE_BOT_TOKEN: str = os.environ.get("KITE_BOT_TOKEN", "")
 # Base URL of this Argus server, used to generate ticket links in DMs.
 # Example: "http://10.190.12.205:8002"  — leave empty to omit links.
 ARGUS_URL: str = os.environ.get("ARGUS_URL", "")
+
+# Pipeline owners — Argus usernames that get a Discord DM for EVERY new ticket,
+# regardless of who reported it or whom it's assigned to. Used to give the
+# pipeline team visibility over all incoming tickets.
+PIPELINE_OWNERS: list[str] = [
+    u.strip() for u in os.environ.get(
+        "ARGUS_PIPELINE_OWNERS", "arjun.a,saad.m,arumugam.i"
+    ).split(",")
+    if u.strip()
+]
+
+# IT owners — Argus usernames that get a Discord DM for every new ticket whose
+# department is "IT" (see IT_DEPARTMENT below). Gives the IT team visibility
+# over incoming IT requests, on top of the pipeline owners.
+IT_OWNERS: list[str] = [
+    u.strip() for u in os.environ.get(
+        "ARGUS_IT_OWNERS", "basheer.k,akhilesh.s,harish.r,dinesh.k"
+    ).split(",")
+    if u.strip()
+]
+
+# Department name that flags a ticket as IT-related, triggering IT_OWNERS DMs.
+IT_DEPARTMENT: str = os.environ.get("ARGUS_IT_DEPARTMENT", "IT")
